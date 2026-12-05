@@ -1,42 +1,64 @@
-# HushFeed runtime port — engineering ledger
+# HushFeed port — implementation ledger
 
-Target: global TikTok 48.0.4, package `com.zhiliaoapp.musically`, version code 2024800040.
+Target: global TikTok 48.0.4, package com.zhiliaoapp.musically, version code 2024800040.
 
-## Source and licensing
+Upstream: https://github.com/SysAdminDoc/HushFeed (GPL-3.0).
+The upstream patches-list.json is the source of truth for patch names, descriptions,
+categories, options and target compatibility.
 
-HushLSP uses HushFeed (SysAdminDoc/HushFeed) as the feature specification and implementation reference. HushFeed is a Morphe patch bundle, not an LSPosed module. Its patch-time DEX/resource edits cannot be copied into an LSPosed module as if they were runtime hooks. Preserve the upstream GPL-3.0 license and NOTICE when adapting code.
+## Architecture decision
 
-Upstream source: https://github.com/SysAdminDoc/HushFeed
-Upstream catalog: https://raw.githubusercontent.com/SysAdminDoc/HushFeed/main/patches-list.json
-Upstream patch-development notes: https://github.com/SysAdminDoc/HushFeed/blob/main/concepts/patch-development.md
+HushFeed is a Morphe patch bundle. Its Kotlin patch recipes modify TikTok DEX/resources
+at patch time; its Java extension payload supplies runtime behavior after those changes.
+An LSPosed module can provide runtime hooks, but cannot reproduce patch-time DEX/resource
+rewrites merely by listing a switch. Therefore HushLSP uses two explicit implementation
+classes:
 
-## Porting rules
+1. Runtime port — LSPosed hooks for behavior that can be safely intercepted at runtime.
+2. Patch-time port — a separate, explicit APK transformation stage for features whose
+   upstream implementation rewrites DEX, resources, manifest, assets or app metadata.
 
-1. Runtime behavior only. Exclude resource/manifest/DEX edits that only happen while patching, app identity changes, removed assets, signing changes, and bundled language/font/native assets.
-2. A setting is not considered implemented until it has a real TikTok 48.0.4 runtime hook, a safe default, a preference binding, and a test or reproducible verification.
-3. Do not expose a switch for an unimplemented hook. No placeholder toggles.
-4. Resolve obfuscated methods from build-specific evidence. Never guess a method name or hook broad framework methods that can break unrelated app behavior.
-5. Keep risky/account-changing actions opt-in and require explicit confirmation.
-6. Voice comments are a special case: upstream enables the lazy AB gate `audio_comment_publish` through a patch-time bytecode rewrite. A runtime equivalent must identify the exact gate reader safely before enabling it. Until then, it must remain marked unported.
+Do not silently substitute one class for the other. Do not present a feature as working
+until the implementation exists and its verification has passed.
 
-## Port status
+## Non-negotiable acceptance criteria
 
-The existing HushLSP hooks are its own LSPosed features; they are not proof that the HushFeed feature set has been ported. The existing catalog and settings screen are not a HushFeed implementation.
+A feature is implemented only when all are true:
+- Its upstream patch and extension implementation have been inspected.
+- Its target TikTok 48.0.4 call site/resource has build-specific evidence.
+- Its setting is bound to a real implementation and safe default.
+- The hook/patch is guarded to the supported package and build.
+- It has a reproducible test, fixture, or on-device acceptance check.
+- Failure is fail-closed and reported in diagnostics.
 
-| HushFeed area | Runtime-port requirement | Status |
-|---|---|---|
-| Interface | TikTok view/resource behavior and configurable settings | Not ported as a HushFeed feature set |
-| Privacy | Per-call telemetry/privacy hooks with regression tests | Partial, existing independent hooks only |
-| Inbox | Message/activity UI and behavior hooks | Not ported |
-| Downloads | TikTok save/share/download pipeline hooks | Not ported |
-| Feed | Feed-card filtering and navigation hooks | Not ported |
-| Interaction | Follow/like/repost/touch confirmation hooks | Not ported |
-| Playback | Player controls, quality, looping and background behavior | Not ported |
-| Performance | Runtime-only optimizations; exclude asset removal | Not ported |
-| Comments | Comment filters/translation/voice-comment gate | Not ported; voice gate requires exact runtime resolution |
-| Settings | HushFeed-style grouped settings and typed options | UI parity not complete |
-| Search | Search behavior hooks | Not ported |
+A successful Gradle build proves compilation and packaging only. It does not prove
+that a hook resolves or that behavior works in TikTok.
 
-## Verification
+## Current status
 
-A successful Gradle build proves compilation and packaging only. It does not prove that a hook resolves on TikTok 48.0.4 or that the feature works in-app. Release notes must distinguish build success from runtime verification.
+- The feature reference catalogue is metadata only. It must never be described as a
+  working feature list or expose unimplemented toggles.
+- The previous experimental standalone voice-comment resolver/settings page has been
+  removed from the build path. Voice comments remain an upstream feature to port, not
+  a verified HushLSP feature.
+- No HushFeed runtime feature is currently certified as device-verified in this branch.
+- The existing HushLSP project bundle still contains legacy module code; it is not
+  proof that HushFeed behavior has been ported.
+
+## Porting order
+
+1. Shared runtime foundation: preferences, pause gate, version guard, diagnostics,
+   hook status and crash isolation.
+2. Low-risk, runtime-observable features: feed filtering, playback controls,
+   comment presentation and inbox visibility.
+3. Interaction controls: confirmation gates, gesture remapping and navigation.
+4. Download pipeline features, with explicit storage and permission handling.
+5. Privacy features, each reviewed independently for account/network side effects.
+6. Features requiring patch-time changes: resource/layout edits, DEX call-site
+   rewrites, manifest/asset changes and app identity/signing behavior.
+
+## Audit output
+
+The build generates HUSHFEED_PORT_AUDIT.md from the upstream catalog. Every entry
+starts as NOT PORTED. Status changes must be backed by source changes and tests;
+the audit generator never marks a feature complete automatically.
