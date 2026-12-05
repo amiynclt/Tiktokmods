@@ -173,7 +173,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     /** Restrict destinations to safe relative folders under DCIM; reject traversal and absolute paths. */
     private static String safeMediaFolder(String input) {
         if (input == null) return null;
-        String value = input.trim().replace('\\\\', '/');
+        String value = input.trim().replace('\\', '/');
         // RELATIVE_PATH must be relative. Do not silently turn an absolute path into
         // a different folder; reject it, along with traversal and ambiguous segments.
         if (value.isEmpty() || value.startsWith("/") || value.matches("^[A-Za-z]:.*")
