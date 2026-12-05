@@ -111,3 +111,12 @@ Important limitations:
   filename/path controls are not implemented by this change. Those require
   verified 48.0.4 method paths and additional runtime bridges. Do not mark them
   as implemented merely because the clean-address hook exists.
+
+
+## Custom download folder routing (2026-12-05)
+
+- Added separate video and photo folder controls to the HushLSP settings UI.
+- Runtime hook intercepts MediaStore insert operations for video and image collections on Android 10+ and supplies the configured `RELATIVE_PATH`.
+- Paths are normalized under `DCIM/`; absolute paths, traversal segments and malformed separators are rejected.
+- This only affects TikTok save flows that create media through Android MediaStore. It does not redirect app-private files or legacy direct-file writers, and must be verified on TikTok 48.0.4 on-device.
+- The control is therefore recorded as a PARTIAL runtime port, not a guaranteed universal save path.
