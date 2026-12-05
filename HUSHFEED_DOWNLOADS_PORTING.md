@@ -1,0 +1,91 @@
+# HushFeed Downloads category — porting ledger
+
+Target: TikTok `com.zhiliaoapp.musically` 48.0.4, HushLSP package `io.hushlsp`.
+
+This ledger defines completion against the upstream HushFeed catalog, not against a count of settings added to HushLSP. A setting is not implemented until it has a working runtime path and a test. A compiling APK is not runtime verification.
+
+## Upstream catalog entries in the Downloads category
+
+The current upstream catalog contains five entries:
+
+1. Advanced downloads
+2. Allow Duet and Stitch
+3. Allow screenshots and Circle to Search
+4. Disable screen capture detection
+5. Downloads (watermark-free native downloads, folders and naming)
+
+## Advanced downloads — complete option inventory
+
+| Upstream setting | Default | HushLSP status |
+|---|---:|---|
+| download_button | false | Not ported |
+| hold_save_to_download | false | Not ported |
+| hold_save_with | same | Not ported |
+| download_button_position | empty | Not ported |
+| download_video_quality | auto | Partial: rendition selection hook; device behavior unverified |
+| download_video_codec | auto | Partial: H.264/HEVC preference; device behavior unverified |
+| download_ask_quality | false | Not ported |
+| download_original_photos | false | Not ported |
+| keep_photos_as_sent | false | Not ported |
+| download_photos_as_video | false | Not ported |
+| photo_video_seconds | 3 | Not ported |
+| download_audio_track | false | Not ported |
+| download_sound_format | original | Not ported |
+| download_watermark_fallback | false | Not ported |
+| download_cover | false | Not ported |
+| save_cover_button | false | Not ported |
+| save_sound_button | false | Not ported |
+| save_episodes_button | false | Not ported |
+| download_without_sound | false | Not ported |
+| download_progress | false | Not ported |
+| download_saves_at_once | 3 | Not ported |
+| download_unmetered_only | false | Not ported |
+| download_details | false | Not ported |
+| download_details_json | false | Not ported |
+| download_tags | false | Not ported |
+| download_burn_caption | false | Not ported |
+| check_saved_videos | false | Not ported |
+| mark_saved_videos | false | Not ported |
+| external_downloader_package | empty | Not ported |
+| ytdlnis_download_type | video | Not ported |
+| ytdlnis_background | false | Not ported |
+| save_profile_picture | false | Not ported |
+| profile_picture_viewer | false | Not ported |
+| save_story | false | Not ported |
+| save_story_from_share | false | Not ported |
+| save_story_pick | false | Not ported |
+| pick_grid_videos | false | Not ported |
+| delete_picked_posts | false | Not ported; destructive action must remain off by default |
+| save_whole_profile | false | Not ported |
+| whole_profile_posts | 50 | Not ported |
+| whole_profile_quality | same | Not ported |
+| follow_list_export_button | false | Not ported |
+| follow_list_export_count | 500 | Not ported |
+| follow_list_export_format | csv | Not ported |
+| download_video_path | DCIM/TikTok | Partial: MediaStore path override |
+| download_photo_path | DCIM/TikTok | Partial: MediaStore path override |
+| download_video_filename_template | {creator}_{date}_{video_id} | Partial: prefix/date only; template not implemented |
+| download_photo_filename_template | {creator}_{date}_{video_id}_{index} | Partial: prefix/date only; template not implemented |
+| share_after_save | false | Not ported |
+| video_button_size | 48 | Not ported |
+| video_buttons_over_rail | false | Not ported |
+
+The separate upstream Downloads patch also includes sticker and comment-media saving, sticker format/box controls, saved-sticker automation, comment-media naming, concurrency, metered-network controls, and the native download share-sheet behavior. These are part of the overall Downloads category scope and must be audited separately from Advanced downloads.
+
+## Runtime constraints and implementation requirements
+
+HushFeed's Advanced downloads patch injects calls into TikTok's DEX at specific method fingerprints. Those insertions cover the native save entry point, the photo-save job, photo gallery-copy completion, story play-area binding and view creation, profile-avatar long-press listeners, and settings initialization. The upstream extension then supplies the download engine, media transport, queue/progress, filename formatting, audio extraction/transcoding, original-photo handling, covers, stories, profile pictures, and share-sheet actions.
+
+An LSPosed module can hook methods at runtime, but it cannot automatically reproduce injected DEX instructions or add TikTok's own share-sheet entries and buttons merely by loading an extension DEX. Runtime equivalents must identify the corresponding 48.0.4 methods safely, preserve TikTok's native behavior when disabled, and be tested against the actual app. Do not use guessed obfuscated method names or add inert UI controls.
+
+## Completion gate
+
+Downloads is complete only when:
+- Every applicable catalog feature above has a working implementation or a clearly documented, technically unavoidable incompatibility with the unchanged-APK constraint.
+- No settings are presented as active unless the runtime behavior exists.
+- The project builds successfully.
+- Hooks are verified on TikTok 48.0.4 on-device, including native fallback paths and Android media permissions.
+- Photo, video, audio, story, avatar, cover, episode, batch, progress/cancel, share-sheet and filename/path flows are exercised where implemented.
+- Destructive profile-grid deletion remains explicitly opt-in and separately tested.
+
+Current CI success only establishes that the present source compiles and packages. It does not satisfy the device-test gate.
