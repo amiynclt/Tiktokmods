@@ -161,12 +161,15 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                 int height = parseHeight(name, addr);
                 if (target > 0 && height <= 0) continue;
                 long rate = longNumber(property(gear, "getBitRate", "bitRate"));
-                boolean better = best == null || betterQuality(height, rate, bestHeight, bestRate, target, lowest);
-                if (!better && best != null && height == bestHeight) {
-                    // "auto" prefers H.264 at equal resolution; "hevc" means HEVC first,
-                    // not HEVC-only, so H.264 remains a safe fallback when HEVC is absent.
-                    if ("hevc".equals(codecMode)) better = codec == 1 && bestCodec != 1;
-                    else better = codec == 0 && bestCodec != 0;
+                boolean better;
+                if (best == null) {
+                    better = true;
+                } else if (height == bestHeight && codec != bestCodec) {
+                    // At equal resolution, codec preference takes priority over bitrate.
+                    // "hevc" means HEVC first, not HEVC-only; H.264 remains the fallback.
+                    better = "hevc".equals(codecMode) ? codec == 1 : codec == 0;
+                } else {
+                    better = betterQuality(height, rate, bestHeight, bestRate, target, lowest);
                 }
                 if (better) {
                     best = addr; bestHeight = height; bestRate = rate; bestCodec = codec;
