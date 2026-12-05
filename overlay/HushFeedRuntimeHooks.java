@@ -75,7 +75,6 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookApplicationAttach(lpparam);
         hookNoWatermarkDownload(lpparam);
         hookMediaStoreDestination();
-        hookDownloadQuality(lpparam);
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
@@ -112,79 +111,66 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
      */
     private static void hookNoWatermarkDownload(XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            XposedHelpers.findAndHookMethod(
-                    "com.ss.android.ugc.aweme.feed.model.Video",
-                    lpparam.classLoader,
-                    "getDownloadAddr",
-                    new XC_MethodHook() {
-                        @Override protected void beforeHookedMethod(MethodHookParam param) {
-                            if (!enabled(KEY_DOWNLOAD_NO_WATERMARK)) return;
-                            try {
-                                Object clean = XposedHelpers.callMethod(
-                                        param.thisObject, "getDownloadNoWatermarkAddr");
-                                if (clean != null) param.setResult(clean);
-                            } catch (Throwable t) {
-                                XposedBridge.log("HushLSP Downloads: clean URL lookup failed: " + t);
-                            }
-                        }
-                    });
-            XposedBridge.log("HushLSP Downloads: Video.getDownloadAddr hook installed");
+            XposedHelpers.findAndHookMethod("com.ss.android.ugc.aweme.feed.model.Video",
+                    lpparam.classLoader, "getDownloadAddr", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    String mode = preferenceString(KEY_VIDEO_QUALITY, "auto");
+                    if (!"auto".equals(mode)) {
+                        Object selected = chooseDownloadGear(param.thisObject, mode,
+                                preferenceString(KEY_VIDEO_CODEC, "auto"));
+                        if (selected != null) { param.setResult(selected); return; }
+                    }
+                    if (!enabled(KEY_DOWNLOAD_NO_WATERMARK)) return;
+                    try {
+                        Object clean = XposedHelpers.callMethod(param.thisObject, "getDownloadNoWatermarkAddr");
+                        if (clean != null) param.setResult(clean);
+                    } catch (Throwable t) {
+                        XposedBridge.log("HushLSP Downloads: clean URL lookup failed: " + t);
+                    }
+                }
+            });
+            XposedBridge.log("HushLSP Downloads: clean-address and quality hook installed");
         } catch (Throwable t) {
-            XposedBridge.log("HushLSP Downloads: clean-address hook unavailable on this build: " + t);
+            XposedBridge.log("HushLSP Downloads: download address hook unavailable: " + t);
         }
     }
 
-
+    private static Object chooseDownloadGear(Object video, String mode, String codecMode) {
+        try {
+            if (Boolean.TRUE.equals(XposedHelpers.callMethod(video, "hasDashBitrate"))) return null;
+            Object gears = readField(video, "bitRateList");
+            if (!(gears instanceof List)) gears = readField(video, "bitRate");
+            if (!(gears instanceof List)) return null;
+            Object best = null;
+            int bestHeight = 0;
+            long bestRate = 0;
+            int target = qualityTarget(mode);
+            boolean lowest = "lowest".equals(mode);
+            for (Object gear : (List<?>) gears) {
+                Object addr = property(gear, "getPlayAddr", "playAddr");
+                if (!hasHttpUrl(addr)) continue;
+                int codec = number(property(gear, "isBytevc1", "isBytevc1"));
+                if ("h264".equals(codecMode) && codec != 0) continue;
+                if ("hevc".equals(codecMode) && codec != 1) continue;
+                String name = string(property(gear, "getGearName", "gearName"));
+                int height = parseHeight(name, addr);
+                if (target > 0 && height <= 0) continue;
+                long rate = longNumber(property(gear, "getBitRate", "bitRate"));
+                if (best == null || betterQuality(height, rate, bestHeight, bestRate, target, lowest)) {
+                    best = addr; bestHeight = height; bestRate = rate;
+                }
+            }
+            return best;
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP Downloads: quality selection failed safely: " + t);
+            return null;
+        }
+    }
 
     /**
      * Select a real TikTok video rendition for the native save path. DASH videos are left to
      * TikTok because selecting only the video track could silently drop audio.
      */
-    private static void hookDownloadQuality(XC_LoadPackage.LoadPackageParam lpparam) {
-        try {
-            XposedHelpers.findAndHookMethod("com.ss.android.ugc.aweme.feed.model.Video",
-                    lpparam.classLoader, "getDownloadAddr", new XC_MethodHook() {
-                @Override protected void beforeHookedMethod(MethodHookParam param) {
-                    String mode = preferenceString(KEY_VIDEO_QUALITY, "auto");
-                    if ("auto".equals(mode)) return;
-                    try {
-                        Object video = param.thisObject;
-                        if (Boolean.TRUE.equals(XposedHelpers.callMethod(video, "hasDashBitrate"))) return;
-                        Object gears = readField(video, "bitRateList");
-                        if (!(gears instanceof List)) gears = readField(video, "bitRate");
-                        if (!(gears instanceof List)) return;
-                        String codecMode = preferenceString(KEY_VIDEO_CODEC, "auto");
-                        Object best = null;
-                        int bestHeight = 0;
-                        long bestRate = 0;
-                        int target = qualityTarget(mode);
-                        boolean lowest = "lowest".equals(mode);
-                        for (Object gear : (List<?>) gears) {
-                            Object addr = property(gear, "getPlayAddr", "playAddr");
-                            if (!hasHttpUrl(addr)) continue;
-                            int codec = number(property(gear, "isBytevc1", "isBytevc1"));
-                            if ("h264".equals(codecMode) && codec != 0) continue;
-                            if ("hevc".equals(codecMode) && codec != 1) continue;
-                            String name = string(property(gear, "getGearName", "gearName"));
-                            int height = parseHeight(name, addr);
-                            if (target > 0 && height <= 0) continue;
-                            long rate = longNumber(property(gear, "getBitRate", "bitRate"));
-                            if (best == null || betterQuality(height, rate, bestHeight, bestRate, target, lowest)) {
-                                best = addr; bestHeight = height; bestRate = rate;
-                            }
-                        }
-                        if (best != null) param.setResult(best);
-                    } catch (Throwable t) {
-                        XposedBridge.log("HushLSP Downloads: quality selection fell back to TikTok: " + t);
-                    }
-                }
-            });
-            XposedBridge.log("HushLSP Downloads: quality/codec selector hook installed");
-        } catch (Throwable t) {
-            XposedBridge.log("HushLSP Downloads: quality selector unavailable: " + t);
-        }
-    }
-
     private static int qualityTarget(String mode) {
         try {
             if ("highest".equals(mode) || "lowest".equals(mode)) return 0;
