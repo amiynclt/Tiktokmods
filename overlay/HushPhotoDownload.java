@@ -86,7 +86,8 @@ public final class HushPhotoDownload {
         Context context = app;
         if (context == null) return;
         String stamp = date ? new SimpleDateFormat("yyyyMMdd_", Locale.US).format(new Date()) : "";
-        String ext = extension(url);\n        String name = clean(prefix) + stamp + "tiktok_" + clean(aid) + "_" + (index + 1) + "." + ext;
+        String ext = extension(url);
+        String name = clean(prefix) + stamp + "tiktok_" + clean(aid) + "_" + (index + 1) + "." + ext;
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         values.put(MediaStore.MediaColumns.MIME_TYPE, mime(ext));
