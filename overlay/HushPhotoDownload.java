@@ -69,17 +69,20 @@ public final class HushPhotoDownload {
                 urls.add(candidates);
             }
             final String aid = safe(property(aweme, "getAid", "aid"));
+            Object author = property(aweme, "getAuthor", "author");
+            final String creator = safe(property(author, "getNickname", "nickname"));
             final List<List<String>> work = new ArrayList<>(urls);
             final List<Integer> positions = new ArrayList<>(chosen);
             final String prefix = prefString("hush_download_photo_prefix", "");
-            final boolean date = enabled("hush_download_photo_date");
+            final String template = prefString("hush_download_photo_filename_template",
+                    "{creator}_{date}_{video_id}_{index}");
             QUEUE.execute(() -> {
                 for (int i = 0; i < work.size(); i++) {
                     boolean saved = false;
                     for (String candidate : work.get(i)) {
                         for (int attempt = 0; attempt < 2 && !saved; attempt++) {
                             try {
-                                saveOne(candidate, aid, positions.get(i), prefix, date);
+                                saveOne(candidate, aid, creator, positions.get(i), prefix, template);
                                 saved = true;
                             } catch (Throwable error) {
                                 XposedBridge.log("HushLSP photo source attempt " + (attempt + 1) + " failed: " + error);
@@ -130,12 +133,19 @@ public final class HushPhotoDownload {
             return false;
         }
     }
-    private static void saveOne(String url, String aid, int index, String prefix, boolean date) throws Exception {
+    private static void saveOne(String url, String aid, String creator, int index, String prefix, String template) throws Exception {
         Context context = app;
         if (context == null) return;
-        String stamp = date ? new SimpleDateFormat("yyyyMMdd_", Locale.US).format(new Date()) : "";
+        String date = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
         String ext = extension(url);
-        String name = clean(prefix) + stamp + "tiktok_" + clean(aid) + "_" + (index + 1) + "." + ext;
+        String pattern = template == null || template.trim().isEmpty()
+                ? "{creator}_{date}_{video_id}_{index}" : template.trim();
+        String base = pattern.replace("{creator}", clean(creator))
+                .replace("{date}", date).replace("{video_id}", clean(aid))
+                .replace("{index}", String.valueOf(index + 1));
+        base = clean(base);
+        if (base.isEmpty()) base = "tiktok_" + clean(aid) + "_" + (index + 1);
+        String name = clean(prefix) + base + "." + ext;
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         values.put(MediaStore.MediaColumns.MIME_TYPE, mime(ext));
