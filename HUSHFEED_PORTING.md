@@ -41,7 +41,10 @@ that a hook resolves or that behavior works in TikTok.
 - The previous experimental standalone voice-comment resolver/settings page has been
   removed from the build path. Voice comments remain an upstream feature to port, not
   a verified HushLSP feature.
-- No HushFeed runtime feature is currently certified as device-verified in this branch.
+- Interface: Turn off screen transitions and Hide the launcher shortcuts have LSPosed runtime code and controls; device acceptance is still required.
+- Privacy: Block contact list access and Block installed app scanning have LSPosed runtime code and controls; device acceptance is still required.
+- Privacy: Location access governor currently blocks Android LocationManager access only. HushFeed also redirects TikTok's network location API, which is not yet ported; this entry is PARTIAL.
+- All other entries remain NOT PORTED. A successful APK build is not proof of runtime behavior.
 - The existing HushLSP project bundle still contains legacy module code; it is not
   proof that HushFeed behavior has been ported.
 
