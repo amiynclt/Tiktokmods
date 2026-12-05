@@ -65,6 +65,13 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookClipboardAccess();
         hookAdvertisingId();
         hookAllowScreenCapture();
+        try {
+            android.app.Application app = android.app.AndroidAppHelper.currentApplication();
+            if (app != null) HushRuntimeDex.load(app, lpparam.classLoader, lpparam);
+            else XposedBridge.log("HushLSP RuntimeDEX: application context not available; skipped");
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP RuntimeDEX: loader bootstrap failed safely: " + t);
+        }
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
