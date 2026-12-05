@@ -28,7 +28,15 @@ if "org.luckypray:dexkit" not in gradle_text:
 
 manifest=app/"src/main/AndroidManifest.xml"
 ET.register_namespace("android","http://schemas.android.com/apk/res/android")
-tree=ET.parse(manifest); application=tree.getroot().find("application")
+tree=ET.parse(manifest); manifest_root=tree.getroot()
+# The original-photo worker performs HTTPS requests and checks active-network metering.
+android_ns="{http://schemas.android.com/apk/res/android}"
+for permission in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"):
+    if not any(node.get(android_ns+"name")==permission for node in manifest_root.findall("uses-permission")):
+        node=ET.Element("uses-permission")
+        node.set(android_ns+"name",permission)
+        manifest_root.insert(0,node)
+application=manifest_root.find("application")
 if application is None: raise SystemExit("Missing application element")
 name=".HushFeedCatalogActivity"
 if not any(a.get("{http://schemas.android.com/apk/res/android}name")==name for a in application.findall("activity")):
