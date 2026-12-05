@@ -70,7 +70,11 @@ public final class HushPhotoDownload {
             }
             final String aid = safe(property(aweme, "getAid", "aid"));
             Object author = property(aweme, "getAuthor", "author");
-            final String creator = safe(property(author, "getNickname", "nickname"));
+            Object handle = property(author, "getUniqueId", "uniqueId");
+            final String creator = safe(handle != null ? handle : property(author, "getNickname", "nickname"));
+            Object created = property(aweme, "getCreateTime", "createTime");
+            final long createdAtSeconds = created instanceof Number ? ((Number) created).longValue() : 0L;
+            final boolean includeDate = enabled("hush_download_photo_date");
             final List<List<String>> work = new ArrayList<>(urls);
             final List<Integer> positions = new ArrayList<>(chosen);
             final String prefix = prefString("hush_download_photo_prefix", "");
@@ -82,7 +86,7 @@ public final class HushPhotoDownload {
                     for (String candidate : work.get(i)) {
                         for (int attempt = 0; attempt < 2 && !saved; attempt++) {
                             try {
-                                saveOne(candidate, aid, creator, positions.get(i), prefix, template);
+                                saveOne(candidate, aid, creator, positions.get(i), prefix, template, includeDate, createdAtSeconds);
                                 saved = true;
                             } catch (Throwable error) {
                                 XposedBridge.log("HushLSP photo source attempt " + (attempt + 1) + " failed: " + error);
@@ -133,10 +137,12 @@ public final class HushPhotoDownload {
             return false;
         }
     }
-    private static void saveOne(String url, String aid, String creator, int index, String prefix, String template) throws Exception {
+    private static void saveOne(String url, String aid, String creator, int index, String prefix,
+                                String template, boolean includeDate, long createdAtSeconds) throws Exception {
         Context context = app;
         if (context == null) return;
-        String date = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
+        long dateMillis = createdAtSeconds > 0L ? createdAtSeconds * 1000L : System.currentTimeMillis();
+        String date = includeDate ? new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(dateMillis)) : "";
         String ext = extension(url);
         String pattern = template == null || template.trim().isEmpty()
                 ? "{creator}_{date}_{video_id}_{index}" : template.trim();
