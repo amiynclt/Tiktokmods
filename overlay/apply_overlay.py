@@ -4,7 +4,7 @@ import os, shutil, xml.etree.ElementTree as ET
 
 root=Path(os.environ["PROJECT_DIR"]); app=root/"app"
 java=app/"src/main/java/io/hushlsp"; java.mkdir(parents=True,exist_ok=True)
-for name in ("HushFeedCatalog.java","HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushRuntimeDex.java"):
+for name in ("HushFeedCatalog.java","HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushPhotoDownload.java","HushRuntimeDex.java"):
     shutil.copy2(Path("overlay")/name,java/name)
 
 manifest=app/"src/main/AndroidManifest.xml"
