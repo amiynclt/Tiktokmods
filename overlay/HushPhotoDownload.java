@@ -98,7 +98,9 @@ public final class HushPhotoDownload {
             values.put(MediaStore.MediaColumns.RELATIVE_PATH, safePath(path));
             values.put(MediaStore.MediaColumns.IS_PENDING, 1);
         }
-        Uri collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        Uri collection = Build.VERSION.SDK_INT >= 29
+                ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
         Uri row = context.getContentResolver().insert(collection, values);
         if (row == null) throw new IllegalStateException("MediaStore refused image row");
         boolean complete = false;
@@ -168,7 +170,7 @@ public final class HushPhotoDownload {
     private static String safePath(String value) {
         if (value == null || value.trim().isEmpty() || value.startsWith("/") || value.contains("..") || value.contains("//"))
             return "DCIM/TikTok/";
-        String path = value.trim().replace('\\\\', '/');
+        String path = value.trim().replace('\\', '/');
         if (!path.startsWith("DCIM/") && !path.equals("DCIM")) path = "DCIM/" + path;
         return path.endsWith("/") ? path : path + "/";
     }
