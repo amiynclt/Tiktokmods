@@ -76,6 +76,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!TARGET.equals(lpparam.packageName)) return;
+        HushHookStatus.report("module", "LOADED", "HushLSP entry point received TikTok load-package event");
         hookTransitions();
         hookShortcutPublishing();
         hookShortcutCleanup();
@@ -94,6 +95,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookApplicationAttach(lpparam);
         hookNoWatermarkDownload(lpparam);
         hookMediaStoreDestination();
+        HushHookStatus.report("core", "REGISTERED", "Core interface, privacy, download and discovery hooks registered where supported");
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
@@ -115,6 +117,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     if (enabled(KEY_ALLOW_SCREEN_CAPTURE)) param.setResult(null);
                 }
             });
+            HushHookStatus.report("screen_capture", "REGISTERED", "Activity capture callback hooks installed");
             XposedBridge.log("HushLSP Downloads: Activity screen-capture detection callbacks suppressed");
         } catch (Throwable t) {
             XposedBridge.log("HushLSP Downloads: Activity capture callback suppression unavailable: " + t);
@@ -152,6 +155,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     if (forceAnyone || original == 1) param.setResult(Integer.valueOf(0));
                 }
             });
+            HushHookStatus.report("duet_stitch", "MATCHED", className + "->" + methodName);
             XposedBridge.log("HushLSP Downloads: hooked " + className + "->" + methodName);
         } catch (Throwable t) {
             XposedBridge.log("HushLSP Downloads: " + className + "->" + methodName + " unavailable: " + t);
@@ -168,12 +172,14 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         try {
             XposedBridge.hookMethod(method, new XC_MethodHook() {
                 @Override protected void beforeHookedMethod(MethodHookParam call) {
+                    HushHookStatus.report("photo_save", "INVOKED", "TikTok photo-save method was called");
                     boolean live = Boolean.TRUE.equals(call.args[7]);
                     if (HushPhotoDownload.startPhotoJob(call.args[4], call.args[5], live)) {
                         call.setResult(null);
                     }
                 }
             });
+            HushHookStatus.report("photo_save", "MATCHED", method.getDeclaringClass().getName() + " photo-save method hooked");
             XposedBridge.log("HushLSP Downloads: hooked TikTok photo-save job " + key);
         } catch (Throwable hookError) {
             PHOTO_JOB_HOOKS.remove(key);
@@ -218,6 +224,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     }
                 }
             });
+            HushHookStatus.report("photo_discovery", "ARMED", "Watching TikTok class loading for the exact photo-save signature");
             XposedBridge.log("HushLSP Downloads: photo-save job discovery armed");
         } catch (Throwable t) {
             XposedBridge.log("HushLSP Downloads: photo-save discovery unavailable: " + t);
@@ -256,9 +263,12 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                         try {
                             XposedBridge.hookMethod(method, new XC_MethodHook() {
                                 @Override protected void beforeHookedMethod(MethodHookParam call) {
+                                    HushHookStatus.report(KEY_GHOST_STORY.equals(preference) ? "ghost_story" : KEY_GHOST_PROFILE.equals(preference) ? "ghost_profile" : "ghost_typing", "INVOKED", "TikTok privacy reporter method was called");
                                     if (enabled(preference)) call.setResult(null);
                                 }
                             });
+                            String statusId = KEY_GHOST_STORY.equals(preference) ? "ghost_story" : KEY_GHOST_PROFILE.equals(preference) ? "ghost_profile" : "ghost_typing";
+                            HushHookStatus.report(statusId, "MATCHED", method.toGenericString());
                             XposedBridge.log("HushLSP Privacy: hooked " + method.toGenericString());
                         } catch (Throwable error) {
                             PRIVACY_REPORTER_HOOKS.remove(hookKey);
@@ -290,6 +300,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                             if ("onViewCreated".equals(method.getName()) && p.length == 1 && p[0] == View.class) {
                                 XposedBridge.hookMethod(method, new XC_MethodHook() {
                                     @Override protected void afterHookedMethod(MethodHookParam call) {
+                                        HushHookStatus.report("story_save", "INVOKED", "Story play-area view created");
                                         HushStoryDownload.attachPlayArea(call.thisObject, (View) call.args[0]);
                                     }
                                 });
@@ -297,12 +308,14 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                                     && "com.ss.android.ugc.aweme.feed.model.Aweme".equals(p[1].getName())) {
                                 XposedBridge.hookMethod(method, new XC_MethodHook() {
                                     @Override protected void afterHookedMethod(MethodHookParam call) {
+                                        HushHookStatus.report("story_save", "INVOKED", "Story model bound to play-area component");
                                         HushStoryDownload.recordStory(call.thisObject,
                                                 ((Integer) call.args[0]).intValue(), call.args[1]);
                                     }
                                 });
                             }
                         }
+                        HushHookStatus.report("story_save", "MATCHED", "Story play-area component found: " + type.getName());
                         XposedBridge.log("HushLSP Downloads: story play-area hooks registered for " + type.getName());
                     } catch (Throwable error) {
                         STORY_COMPONENT_HOOKS.remove(type.getName());
@@ -326,6 +339,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                 @Override protected void afterHookedMethod(MethodHookParam param) {
                     android.app.Application app = (android.app.Application) param.thisObject;
                     if (!TARGET.equals(app.getPackageName())) return;
+                    HushHookStatus.flush(app);
+                    HushHookStatus.report("app_attach", "INVOKED", "TikTok Application.attach completed");
                     try {
                         Context module = app.createPackageContext("io.hushlsp",
                                 Context.CONTEXT_IGNORE_SECURITY);
