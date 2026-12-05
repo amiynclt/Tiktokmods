@@ -38,8 +38,8 @@ The current upstream catalog contains five entries:
 | save_episodes_button | false | Not ported |
 | download_without_sound | false | Not ported |
 | download_progress | false | Not ported |
-| download_saves_at_once | 3 | Not ported |
-| download_unmetered_only | false | Not ported |
+| download_saves_at_once | 3 | Partial: configurable 1–5 worker concurrency for HushLSP original-photo saves only |
+| download_unmetered_only | false | Partial: original-photo worker checks Android's active network metering; native TikTok/video and other download routes are not governed |
 | download_details | false | Not ported |
 | download_details_json | false | Not ported |
 | download_tags | false | Not ported |
@@ -79,7 +79,8 @@ A first runtime-equivalent photo-save path has been added:
 
 - Discovers TikTok's static photo-save job by its stable ten-argument signature when its obfuscated class is loaded; no obfuscated class or method name is hardcoded.
 - When enabled, accepts ordinary still-photo selections, reads the selected image indices from the post's photo-mode model, prefers `displayImageNoWatermark`, and falls back to `displayImage`.
-- Downloads the selected image URLs off the main thread and publishes JPEGs through MediaStore, using the configured photo folder, prefix and optional date stamp.
+- Downloads the selected image URLs off the main thread and publishes source-format images through MediaStore, using the configured photo folder, prefix and optional date stamp.
+- Exposes a 1–5 worker concurrency limit for this photo worker and an unmetered-network-only guard; these controls do not yet govern TikTok's native video saves or other HushFeed download types.
 - Live-photo/video jobs, unknown signatures, missing image URLs and unsupported model shapes are left to TikTok's native save path.
 - The setting is off by default. CI compilation is required; actual TikTok 48.0.4 runtime signature discovery, image URL shape, gallery output and partial network-failure behavior still require device verification.
 
