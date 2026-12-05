@@ -28,10 +28,10 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Extract HushLSP source
+      - name: Extract HushLSP project bundle
         run: |
           mkdir -p source
-          unzip -q -o hushlsp-modern-ui.zip -d source
+          unzip -q -o Tiktokmods-runtime-port-48.0.4.zip -d source
           PROJECT_DIR="$(find source -type f -name settings.gradle.kts -print -quit | xargs dirname)"
           test -n "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
