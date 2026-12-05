@@ -31,6 +31,8 @@ public class HushFeedCatalogActivity extends Activity {
   addSwitch(page,"Block contact list access","Returns an empty contacts cursor to TikTok; other content providers continue normally.","hush_privacy_block_contacts");
   addSwitch(page,"Block installed app scanning","Hides installed-app inventory and launcher enumeration. App launches and share intents are left alone.","hush_privacy_block_installed_apps");
   addSwitch(page,"Location access governor","Blocks LocationManager reads and update registrations inside TikTok. Network-side location APIs are not covered by this runtime hook.","hush_privacy_block_location");
+  addSwitch(page,"Block clipboard reads","Returns no clipboard content and reports no primary clip to TikTok.","hush_privacy_block_clipboard");
+  addSwitch(page,"Block advertising ID","Returns the standard all-zero advertising ID and reports ad tracking as limited. This covers Google AdvertisingIdClient.Info when present; other SDK-specific paths may remain.","hush_privacy_block_ad_id");
  }
  private void addSwitch(LinearLayout page,String title,String description,String key){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(bg(PANEL,14));
