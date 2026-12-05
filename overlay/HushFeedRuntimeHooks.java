@@ -55,6 +55,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static volatile boolean shortcutCleanupDone;
     private static volatile ClassLoader targetLoader;
     private static final Set<String> PHOTO_JOB_HOOKS = Collections.synchronizedSet(new HashSet<String>());
+    private static final ThreadLocal<Boolean> PHOTO_SCAN_ACTIVE = new ThreadLocal<Boolean>();
 
     private static boolean enabled(String key) {
         try {
@@ -103,6 +104,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     String name = type.getName();
                     if (!(name.startsWith("X.") || name.startsWith("com.ss.")
                             || name.startsWith("com.bytedance."))) return;
+                    if (Boolean.TRUE.equals(PHOTO_SCAN_ACTIVE.get())) return;
+                    PHOTO_SCAN_ACTIVE.set(Boolean.TRUE);
                     try {
                         for (Method method : type.getDeclaredMethods()) {
                             Class<?>[] p = method.getParameterTypes();
@@ -132,6 +135,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                         }
                     } catch (Throwable inspectError) {
                         XposedBridge.log("HushLSP Downloads: could not inspect loaded class " + name + ": " + inspectError);
+                    } finally {
+                        PHOTO_SCAN_ACTIVE.remove();
                     }
                 }
             });
