@@ -77,7 +77,9 @@ public final class HushPhotoDownload {
             Object created = property(aweme, "getCreateTime", "createTime");
             final long createdAtSeconds = created instanceof Number ? ((Number) created).longValue() : 0L;
             final boolean includeDate = enabled("hush_download_photo_date");
-            final String detailsJson = enabled("hush_download_details_json")
+            final boolean exportDetailsJson = enabled("hush_download_details_json");
+            final boolean exportDetailsText = enabled("hush_download_details");
+            final String detailsJson = exportDetailsJson || exportDetailsText
                     ? buildDetailsJson(aweme, aid, creator, createdAtSeconds, images.size()) : null;
             final String photoPath = prefString("hush_download_photo_path", "DCIM/TikTok");
             final List<List<String>> work = new ArrayList<>(urls);
@@ -109,8 +111,10 @@ public final class HushPhotoDownload {
                     else XposedBridge.log("HushLSP: no available source for selected photo " + (positions.get(i) + 1));
                 }
                 if (anySaved && detailsJson != null) {
-                    try { saveDetailsJson(detailsJson, creator, aid, createdAtSeconds, photoPath); }
+                    if (exportDetailsJson) try { saveDetailsJson(detailsJson, creator, aid, createdAtSeconds, photoPath); }
                     catch (Throwable error) { XposedBridge.log("HushLSP photo details JSON save failed: " + error); }
+                    if (exportDetailsText) try { saveDetailsText(detailsJson, creator, aid, createdAtSeconds, photoPath); }
+                    catch (Throwable error) { XposedBridge.log("HushLSP photo details text save failed: " + error); }
                 }
             });
             return true;
@@ -257,6 +261,53 @@ public final class HushPhotoDownload {
 
     private static void putNumber(JSONObject target, String key, Object value) throws Exception {
         if (value instanceof Number) target.put(key, ((Number) value).longValue());
+    }
+
+    private static void saveDetailsText(String json, String creator, String aid, long createdAtSeconds, String folder) throws Exception {
+        if (json == null || app == null || Build.VERSION.SDK_INT < 29) return;
+        JSONObject data = new JSONObject(json);
+        StringBuilder text = new StringBuilder();
+        text.append("TikTok photo post details\\n")
+                .append("Post ID: ").append(data.optString("post_id")).append('\\n')
+                .append("Creator: ").append(data.optString("creator")).append('\\n')
+                .append("Username: ").append(data.optString("username")).append('\\n')
+                .append("Created at (Unix seconds): ").append(data.optLong("created_at")).append('\\n')
+                .append("Images: ").append(data.optInt("image_count")).append('\\n')
+                .append("Caption: ").append(data.optString("caption")).append('\\n');
+        JSONObject stats = data.optJSONObject("statistics");
+        if (stats != null) text.append("Statistics: ").append(stats.toString()).append('\\n');
+        JSONObject sound = data.optJSONObject("sound");
+        if (sound != null) text.append("Sound: ").append(sound.optString("title")).append(" — ").append(sound.optString("author")).append('\\n');
+        JSONArray tags = data.optJSONArray("hashtags");
+        if (tags != null && tags.length() > 0) {
+            text.append("Hashtags: ");
+            for (int i = 0; i < tags.length(); i++) { if (i > 0) text.append(", "); text.append('#').append(tags.optString(i)); }
+            text.append('\\n');
+        }
+        String date = createdAtSeconds > 0L
+                ? new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(createdAtSeconds * 1000L)) : "unknown_date";
+        String name = clean(creator) + "_" + date + "_" + clean(aid) + "_details.txt";
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, safePath(folder));
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri row = app.getContentResolver().insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        if (row == null) throw new IllegalStateException("MediaStore refused details text row");
+        boolean complete = false;
+        try {
+            try (OutputStream out = app.getContentResolver().openOutputStream(row, "w")) {
+                if (out == null) throw new java.io.IOException("Details text output stream unavailable");
+                out.write(text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.flush();
+            }
+            ContentValues publish = new ContentValues();
+            publish.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            app.getContentResolver().update(row, publish, null, null);
+            complete = true;
+        } finally {
+            if (!complete) app.getContentResolver().delete(row, null, null);
+        }
     }
 
     private static void saveDetailsJson(String json, String creator, String aid, long createdAtSeconds, String folder) throws Exception {
