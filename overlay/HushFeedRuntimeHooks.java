@@ -10,6 +10,8 @@ import android.database.MatrixCursor;
 import android.net.Uri;
 import android.provider.ContactsContract;
 import android.location.LocationManager;
+import android.view.Window;
+import android.view.WindowManager;
 import android.os.Build;
 
 import java.lang.reflect.Method;
@@ -37,6 +39,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final String KEY_BLOCK_LOCATION = "hush_privacy_block_location";
     private static final String KEY_BLOCK_CLIPBOARD = "hush_privacy_block_clipboard";
     private static final String KEY_BLOCK_AD_ID = "hush_privacy_block_ad_id";
+    private static final String KEY_ALLOW_SCREEN_CAPTURE = "hush_download_allow_screen_capture";
+    private static final int FLAG_SECURE = 0x00002000;
     private static volatile boolean shortcutCleanupDone;
 
     private static boolean enabled(String key) {
@@ -60,6 +64,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookLocationAccess();
         hookClipboardAccess();
         hookAdvertisingId();
+        hookAllowScreenCapture();
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
@@ -266,6 +271,44 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
             });
         } catch (Throwable t) {
             XposedBridge.log("HushLSP: advertising ID hooks unavailable: " + t);
+        }
+    }
+
+
+    /**
+     * HushFeed's Allow screenshots and Circle to Search behavior: prevent TikTok windows
+     * from setting FLAG_SECURE. This is scoped to the TikTok process and is opt-in.
+     */
+    private static void hookAllowScreenCapture() {
+        try {
+            XposedBridge.hookAllMethods(Window.class, "addFlags", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!enabled(KEY_ALLOW_SCREEN_CAPTURE) || param.args.length < 1) return;
+                    if (param.args[0] instanceof Integer) {
+                        param.args[0] = ((Integer) param.args[0]) & ~FLAG_SECURE;
+                    }
+                }
+            });
+            XposedBridge.hookAllMethods(Window.class, "setFlags", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!enabled(KEY_ALLOW_SCREEN_CAPTURE) || param.args.length < 2) return;
+                    if (param.args[0] instanceof Integer) {
+                        param.args[0] = ((Integer) param.args[0]) & ~FLAG_SECURE;
+                    }
+                    // Keep the mask intact: if TikTok is trying to set FLAG_SECURE,
+                    // this makes Android clear that bit rather than leave it unchanged.
+                }
+            });
+            XposedBridge.hookAllMethods(Window.class, "setAttributes", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!enabled(KEY_ALLOW_SCREEN_CAPTURE) || param.args.length < 1
+                            || !(param.args[0] instanceof WindowManager.LayoutParams)) return;
+                    WindowManager.LayoutParams attrs = (WindowManager.LayoutParams) param.args[0];
+                    attrs.flags &= ~FLAG_SECURE;
+                }
+            });
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP: allow screen capture hooks unavailable: " + t);
         }
     }
 
