@@ -7,6 +7,25 @@ java=app/"src/main/java/io/hushlsp"; java.mkdir(parents=True,exist_ok=True)
 for name in ("HushFeedCatalog.java","HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushPhotoDownload.java","HushRuntimeDex.java"):
     shutil.copy2(Path("overlay")/name,java/name)
 
+# HushDexKit is Kotlin because DexKit's supported query API is Kotlin-DSL based.
+kotlin_dir=app/"src/main/java/io/hushlsp"; kotlin_dir.mkdir(parents=True,exist_ok=True)
+shutil.copy2(Path("overlay")/"HushDexKit.kt",kotlin_dir/"HushDexKit.kt")
+
+# Add the official DexKit runtime and its FlatBuffers dependency to the starter project.
+gradle_file=app/"build.gradle.kts"
+if not gradle_file.exists():
+    raise SystemExit("Missing app/build.gradle.kts; cannot add DexKit safely")
+gradle_text=gradle_file.read_text()
+if "org.luckypray:dexkit" not in gradle_text:
+    if "dependencies {" not in gradle_text:
+        raise SystemExit("No dependencies block found in app/build.gradle.kts")
+    gradle_text=gradle_text.replace(
+        "dependencies {",
+        'dependencies {\\n    implementation("org.luckypray:dexkit:2.3.0")\\n    implementation("com.google.flatbuffers:flatbuffers-java:23.5.26")',
+        1
+    )
+    gradle_file.write_text(gradle_text)
+
 manifest=app/"src/main/AndroidManifest.xml"
 ET.register_namespace("android","http://schemas.android.com/apk/res/android")
 tree=ET.parse(manifest); application=tree.getroot().find("application")
