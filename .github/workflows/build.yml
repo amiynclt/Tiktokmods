@@ -38,7 +38,8 @@ jobs:
           echo "Using project at $PROJECT_DIR"
 
       - name: Generate feature catalogue
-        run: python3 "$PROJECT_DIR/tools/gen_catalog.py"
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: python3 tools/gen_catalog.py
 
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" :app:assembleDebug --no-daemon
