@@ -4,7 +4,7 @@ import os, shutil, xml.etree.ElementTree as ET
 
 root=Path(os.environ["PROJECT_DIR"]); app=root/"app"
 java=app/"src/main/java/io/hushlsp"; java.mkdir(parents=True,exist_ok=True)
-for name in ("HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushPhotoDownload.java","HushStoryDownload.java","HushRuntimeDex.java","HushDexKit.java"):
+for name in ("HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushPhotoDownload.java","HushStoryDownload.java","HushRuntimeDex.java","HushDexKit.java","HushHookStatus.java"):
     shutil.copy2(Path("overlay")/name,java/name)
 
 # Remove the stale generated upstream catalogue from the extracted project.
@@ -42,6 +42,15 @@ for permission in ("android.permission.INTERNET", "android.permission.ACCESS_NET
         manifest_root.insert(0,node)
 application=manifest_root.find("application")
 if application is None: raise SystemExit("Missing application element")
+# Receive lifecycle reports emitted by the TikTok process and persist them for the status screen.
+receiver_name=".HushHookStatus$HookStatusReceiver"
+if not any(a.get(android_ns+"name")==receiver_name for a in application.findall("receiver")):
+    receiver=ET.SubElement(application,"receiver")
+    receiver.set(android_ns+"name",receiver_name)
+    receiver.set(android_ns+"exported","true")
+    filt=ET.SubElement(receiver,"intent-filter")
+    action=ET.SubElement(filt,"action")
+    action.set(android_ns+"name","io.hushlsp.ACTION_HOOK_STATUS")
 name=".HushFeedCatalogActivity"
 if not any(a.get("{http://schemas.android.com/apk/res/android}name")==name for a in application.findall("activity")):
     a=ET.SubElement(application,"activity")
