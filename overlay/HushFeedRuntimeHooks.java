@@ -80,6 +80,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         targetLoader = lpparam.classLoader;
         hookAdvertisingId();
         hookAllowScreenCapture();
+        hookDisableScreenCaptureDetection();
         hookDuetAndStitch();
         hookPhotoSaveJobDiscovery(lpparam);
         hookApplicationAttach(lpparam);
@@ -88,6 +89,29 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
+
+    /**
+     * Runtime equivalent for Android's Activity screen-capture callback API.
+     * HushFeed disables TikTok's registration calls at patch time; here we suppress those
+     * registrations in TikTok's process without touching Android's consent or recording APIs.
+     */
+    private static void hookDisableScreenCaptureDetection() {
+        try {
+            XposedBridge.hookAllMethods(Activity.class, "registerScreenCaptureCallback", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    param.setResult(null);
+                }
+            });
+            XposedBridge.hookAllMethods(Activity.class, "unregisterScreenCaptureCallback", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    param.setResult(null);
+                }
+            });
+            XposedBridge.log("HushLSP Downloads: Activity screen-capture detection callbacks suppressed");
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP Downloads: Activity capture callback suppression unavailable: " + t);
+        }
+    }
 
     /**
      * Runtime equivalent of HushFeed's stable Duet/Stitch permission getters.
