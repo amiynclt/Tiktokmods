@@ -59,7 +59,10 @@ public class HushFeedCatalogActivity extends Activity {
   TextView prefixLabel=txt("Video filename prefix",13,Color.WHITE,true);prefixLabel.setPadding(0,dp(10),0,0);card.addView(prefixLabel);
   EditText videoPrefix=new EditText(this);videoPrefix.setSingleLine(true);videoPrefix.setTextColor(Color.WHITE);videoPrefix.setHintTextColor(MUTED);videoPrefix.setHint("Optional, e.g. TikTok_");videoPrefix.setText(prefs().getString("hush_download_video_prefix",""));card.addView(videoPrefix);
   TextView photoLabel=txt("Photo filename prefix",13,Color.WHITE,true);photoLabel.setPadding(0,dp(10),0,0);card.addView(photoLabel);
-  EditText photoPrefix=new EditText(this);photoPrefix.setSingleLine(true);photoPrefix.setTextColor(Color.WHITE);photoPrefix.setHintTextColor(MUTED);photoPrefix.setHint("Optional, e.g. TikTok_");photoPrefix.setText(prefs().getString("hush_download_photo_prefix",""));card.addView(photoPrefix);
+  EditText photoPrefix=new EditText(this);photoPrefix.setSingleLine(true);photoPrefix.setTextColor(Color.WHITE);photoPrefix.setHintTextColor(MUTED);photoPrefix.setHint("Optional prefix");photoPrefix.setText(prefs().getString("hush_download_photo_prefix",""));card.addView(photoPrefix);
+  TextView photoTemplateLabel=txt("Photo filename template",13,Color.WHITE,true);photoTemplateLabel.setPadding(0,dp(10),0,0);card.addView(photoTemplateLabel);
+  EditText photoTemplate=new EditText(this);photoTemplate.setSingleLine(true);photoTemplate.setTextColor(Color.WHITE);photoTemplate.setHintTextColor(MUTED);photoTemplate.setHint("{creator}_{date}_{video_id}_{index}");photoTemplate.setText(prefs().getString("hush_download_photo_filename_template","{creator}_{date}_{video_id}_{index}"));card.addView(photoTemplate);
+  TextView templateHelp=txt("Tokens: {creator}, {date} (YYYYMMDD), {video_id}, {index}. Unsupported filename characters are replaced safely. This applies to HushLSP's intercepted still-photo saver.",11,MUTED,false);templateHelp.setPadding(0,dp(5),0,0);card.addView(templateHelp);
   Switch videoDate=new Switch(this);videoDate.setText("Add date to video filenames");videoDate.setTextColor(Color.WHITE);videoDate.setChecked(prefs().getBoolean("hush_download_video_date",false));card.addView(videoDate);
   Switch photoDate=new Switch(this);photoDate.setText("Add date to photo filenames");photoDate.setTextColor(Color.WHITE);photoDate.setChecked(prefs().getBoolean("hush_download_photo_date",false));card.addView(photoDate);
   TextView concurrencyLabel=txt("Maximum simultaneous photo saves",13,Color.WHITE,true);concurrencyLabel.setPadding(0,dp(10),0,0);card.addView(concurrencyLabel);
@@ -74,6 +77,7 @@ public class HushFeedCatalogActivity extends Activity {
    prefs().edit().putString("hush_download_video_quality",qualityValues[quality.getSelectedItemPosition()])
     .putString("hush_download_video_codec",codecValues[codec.getSelectedItemPosition()])
     .putString("hush_download_video_prefix",vp).putString("hush_download_photo_prefix",pp)
+    .putString("hush_download_photo_filename_template",photoTemplate.getText().toString().trim())
     .putBoolean("hush_download_video_date",videoDate.isChecked()).putBoolean("hush_download_photo_date",photoDate.isChecked())
     .putInt("hush_download_saves_at_once",concurrencyValues[concurrency.getSelectedItemPosition()]).putBoolean("hush_download_unmetered_only",unmetered.isChecked()).commit();
    exposePrefsToLsposed();Toast.makeText(this,"Download options saved. Restart TikTok.",Toast.LENGTH_SHORT).show();
