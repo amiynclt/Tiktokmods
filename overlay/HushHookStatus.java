@@ -36,7 +36,7 @@ public final class HushHookStatus {
     private static void send(Context context, String id, String state, String detail) {
         try {
             Intent i = new Intent(ACTION);
-            i.setClassName("io.hushlsp", "io.hushlsp.HookStatusReceiver");
+            i.setClassName("io.hushlsp", "io.hushlsp.HushHookStatus$HookStatusReceiver");
             i.putExtra("id", id);
             i.putExtra("state", state);
             i.putExtra("detail", detail == null ? "" : detail);
