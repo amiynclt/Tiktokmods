@@ -26,7 +26,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction;
-import com.android.tools.smali.dexlib2.iface.instruction.Instruction31t;
+import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction31t;
 import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload;
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
@@ -166,7 +166,7 @@ public final class VoiceCommentsHook implements IXposedHookLoadPackage {
 
     // Mirrors HushFeed's LazyAbGate resolver for R8-merged Kotlin lambda groups.
     private static boolean readsKeyThroughFactory(MethodImplementation impl, Map<String, ClassDef> classes) {
-        List<? extends Instruction> insns = new ArrayList<>();
+        List<Instruction> insns = new ArrayList<>();
         for (Instruction i : impl.getInstructions()) insns.add(i);
         for (int i=0;i<insns.size();i++) {
             Instruction ins=insns.get(i);
@@ -220,7 +220,7 @@ public final class VoiceCommentsHook implements IXposedHookLoadPackage {
 
     private static boolean dispatchesOnIndex(com.android.tools.smali.dexlib2.iface.Method method) {
         if(method.getImplementation()==null) return false;
-        List<? extends Instruction> list=new ArrayList<>();
+        List<Instruction> list=new ArrayList<>();
         for(Instruction i:method.getImplementation().getInstructions()) list.add(i);
         if(list.size()<2 || !"IGET".equals(list.get(0).getOpcode().name())) return false;
         Instruction first=list.get(0), second=list.get(1);
@@ -237,7 +237,7 @@ public final class VoiceCommentsHook implements IXposedHookLoadPackage {
     private static com.android.tools.smali.dexlib2.iface.Method dispatchBody(ClassDef group,
             com.android.tools.smali.dexlib2.iface.Method entry,int number,Map<String,ClassDef> classes,int depth) {
         if(depth>=8 || !dispatchesOnIndex(entry) || entry.getImplementation()==null) return null;
-        List<? extends Instruction> insns=new ArrayList<>();
+        List<Instruction> insns=new ArrayList<>();
         for(Instruction i:entry.getImplementation().getInstructions()) insns.add(i);
         int[] addresses=new int[insns.size()]; int address=0;
         for(int i=0;i<insns.size();i++){addresses[i]=address;address+=insns.get(i).getCodeUnits();}
