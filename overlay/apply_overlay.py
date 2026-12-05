@@ -17,7 +17,7 @@ if "smali-dexlib2" not in g:
     if pos<0: raise SystemExit("No dependencies block found")
     brace=g.find("{",pos)
     if brace<0: raise SystemExit("Malformed dependencies block")
-    g=g[:brace+1]+"\n    "+dep+g[brace+1:]
+    g=g[:brace+1]+"\n    "+dep+"\n    "+g[brace+1:].lstrip()
     gradle.write_text(g)
 
 # Register the second legacy Xposed entrypoint alongside the existing MainHook.
