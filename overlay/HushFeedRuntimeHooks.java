@@ -40,6 +40,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final String KEY_BLOCK_CLIPBOARD = "hush_privacy_block_clipboard";
     private static final String KEY_BLOCK_AD_ID = "hush_privacy_block_ad_id";
     private static final String KEY_ALLOW_SCREEN_CAPTURE = "hush_download_allow_screen_capture";
+    private static final String KEY_DOWNLOAD_NO_WATERMARK = "hush_download_no_watermark";
     private static final int FLAG_SECURE = 0x00002000;
     private static volatile boolean shortcutCleanupDone;
 
@@ -65,14 +66,64 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookClipboardAccess();
         hookAdvertisingId();
         hookAllowScreenCapture();
-        try {
-            android.app.Application app = de.robv.android.xposed.AndroidAppHelper.currentApplication();
-            if (app != null) HushRuntimeDex.load(app, lpparam.classLoader, lpparam);
-            else XposedBridge.log("HushLSP RuntimeDEX: application context not available; skipped");
-        } catch (Throwable t) {
-            XposedBridge.log("HushLSP RuntimeDEX: loader bootstrap failed safely: " + t);
-        }
+        hookApplicationAttach(lpparam);
+        hookNoWatermarkDownload(lpparam);
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
+    }
+
+
+    /**
+     * Application.attach is the first reliable point at which TikTok has a Context.
+     * Load the optional extension from HushLSP's own APK assets, not TikTok's assets.
+     */
+    private static void hookApplicationAttach(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedHelpers.findAndHookMethod(android.app.Application.class, "attach",
+                    Context.class, new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    android.app.Application app = (android.app.Application) param.thisObject;
+                    if (!TARGET.equals(app.getPackageName())) return;
+                    try {
+                        Context module = app.createPackageContext("io.hushlsp",
+                                Context.CONTEXT_IGNORE_SECURITY);
+                        HushRuntimeDex.load(module, lpparam.classLoader, lpparam);
+                    } catch (Throwable t) {
+                        XposedBridge.log("HushLSP RuntimeDEX: module context unavailable: " + t);
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP RuntimeDEX: Application.attach hook unavailable: " + t);
+        }
+    }
+
+    /**
+     * Runtime port of HushFeed's DownloadAddress/CleanDownloadAddress behavior.
+     * TikTok 48.0.4's Video model exposes getDownloadNoWatermarkAddr(); redirecting
+     * getDownloadAddr() to it keeps the installed APK unchanged.
+     */
+    private static void hookNoWatermarkDownload(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedHelpers.findAndHookMethod(
+                    "com.ss.android.ugc.aweme.feed.model.Video",
+                    lpparam.classLoader,
+                    "getDownloadAddr",
+                    new XC_MethodHook() {
+                        @Override protected void beforeHookedMethod(MethodHookParam param) {
+                            if (!enabled(KEY_DOWNLOAD_NO_WATERMARK)) return;
+                            try {
+                                Object clean = XposedHelpers.callMethod(
+                                        param.thisObject, "getDownloadNoWatermarkAddr");
+                                if (clean != null) param.setResult(clean);
+                            } catch (Throwable t) {
+                                XposedBridge.log("HushLSP Downloads: clean URL lookup failed: " + t);
+                            }
+                        }
+                    });
+            XposedBridge.log("HushLSP Downloads: Video.getDownloadAddr hook installed");
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP Downloads: clean-address hook unavailable on this build: " + t);
+        }
     }
 
     private static void hookTransitions() {
