@@ -39,6 +39,8 @@ public final class HushPhotoDownload {
 
     public static boolean startPhotoJob(Object aweme, Object indices, boolean livePhoto) {
         if (livePhoto || aweme == null || app == null || !enabled("hush_download_original_photos")) return false;
+        if (Build.VERSION.SDK_INT < 29 && app.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
         try {
             Object info = property(aweme, "getPhotoModeImageInfo", "photoModeImageInfo");
             Object raw = property(info, "getImageList", "imageList");
@@ -111,6 +113,8 @@ public final class HushPhotoDownload {
             try {
                 int code = connection.getResponseCode();
                 if (code < 200 || code >= 300) throw new java.io.IOException("HTTP " + code);
+                long length = connection.getContentLengthLong();
+                if (length > 100L * 1024L * 1024L) throw new java.io.IOException("Image exceeds 100 MB safety limit");
                 try (InputStream in = connection.getInputStream();
                      OutputStream out = context.getContentResolver().openOutputStream(row, "w")) {
                     if (out == null) throw new java.io.IOException("MediaStore output stream unavailable");
