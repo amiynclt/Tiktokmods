@@ -2,6 +2,9 @@ package io.hushlsp;
 
 import android.content.ContentValues;
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
@@ -17,8 +20,9 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XSharedPreferences;
@@ -29,7 +33,7 @@ import de.robv.android.xposed.XSharedPreferences;
  */
 public final class HushPhotoDownload {
     private static volatile Context app;
-    private static final ExecutorService QUEUE = Executors.newSingleThreadExecutor();
+    private static final ThreadPoolExecutor QUEUE = new ThreadPoolExecutor(3, 3, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
     private static final String PREFS = "io.hushlsp_preferences";
     private HushPhotoDownload() {}
 
@@ -39,8 +43,10 @@ public final class HushPhotoDownload {
 
     public static boolean startPhotoJob(Object aweme, Object indices, boolean livePhoto) {
         if (livePhoto || aweme == null || app == null || !enabled("hush_download_original_photos")) return false;
+        if (enabled("hush_download_unmetered_only") && !isUnmetered(app)) return false;
         if (Build.VERSION.SDK_INT < 29 && app.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        configureConcurrency();
         try {
             Object info = property(aweme, "getPhotoModeImageInfo", "photoModeImageInfo");
             Object raw = property(info, "getImageList", "imageList");
@@ -84,6 +90,34 @@ public final class HushPhotoDownload {
         }
     }
 
+    private static void configureConcurrency() {
+        int count = 3;
+        try {
+            XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREFS);
+            p.reload();
+            count = Math.max(1, Math.min(5, p.getInt("hush_download_saves_at_once", 3)));
+        } catch (Throwable ignored) {}
+        try {
+            int current = QUEUE.getCorePoolSize();
+            if (count > current) { QUEUE.setMaximumPoolSize(count); QUEUE.setCorePoolSize(count); }
+            else if (count < current) { QUEUE.setCorePoolSize(count); QUEUE.setMaximumPoolSize(count); }
+        } catch (Throwable t) { XposedBridge.log("HushLSP photo queue setting ignored: " + t); }
+    }
+
+    private static boolean isUnmetered(Context context) {
+        if (Build.VERSION.SDK_INT < 23) return false;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network active = cm.getActiveNetwork();
+            if (active == null) return false;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP could not verify unmetered network: " + t);
+            return false;
+        }
+    }
     private static void saveOne(String url, String aid, int index, String prefix, boolean date) throws Exception {
         Context context = app;
         if (context == null) return;
