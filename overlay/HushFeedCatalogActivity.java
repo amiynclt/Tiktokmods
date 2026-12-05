@@ -33,6 +33,8 @@ public class HushFeedCatalogActivity extends Activity {
   addSwitch(page,"Location access governor","Blocks LocationManager reads and update registrations inside TikTok. Network-side location APIs are not covered by this runtime hook.","hush_privacy_block_location");
   addSwitch(page,"Block clipboard reads","Returns no clipboard content and reports no primary clip to TikTok.","hush_privacy_block_clipboard");
   addSwitch(page,"Block advertising ID","Returns the standard all-zero advertising ID and reports ad tracking as limited. This covers Google AdvertisingIdClient.Info when present; other SDK-specific paths may remain.","hush_privacy_block_ad_id");
+  TextView downloads=txt("ACTIVE RUNTIME PORTS — DOWNLOADS",12,ACCENT,true);downloads.setPadding(0,dp(18),0,dp(8));page.addView(downloads);
+  addSwitch(page,"Allow screenshots and Circle to Search","Prevents TikTok windows from applying Android FLAG_SECURE, allowing screenshots and screen capture. Restart TikTok after changing this setting.","hush_download_allow_screen_capture");
  }
  private void addSwitch(LinearLayout page,String title,String description,String key){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(bg(PANEL,14));
