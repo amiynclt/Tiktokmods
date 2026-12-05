@@ -89,3 +89,25 @@ Important limitations:
 - No Advanced Downloads behavior is marked implemented by this loader. Quality
   selection, codec switching, watermark removal, media extraction and batch
   saving still require TikTok 48.0.4 call-site research and real implementations.
+
+
+## Runtime download work in progress (2026-12-05)
+
+- Added a guarded LSPosed hook for TikTok 48.0.4's upstream-identified
+  `Video.getDownloadAddr()` / `Video.getDownloadNoWatermarkAddr()` pair. When
+  the new **Prefer watermark-free download URL** setting is enabled, the former
+  returns the latter when available. This uses TikTok's existing clean-address
+  accessor; it does not synthesize URLs or remove a watermark already baked into
+  a media file.
+- Added the setting to the Downloads section of the HushLSP catalogue UI.
+- Changed extension bootstrap to wait for TikTok's `Application.attach`, then
+  open HushLSP's package context. The runtime DEX asset must be read from the
+  module APK, not TikTok's asset manager.
+- The in-memory loader remains an extension mechanism only. No
+  `assets/hush-runtime.dex` payload is packaged yet, so it logs a safe
+  "payload absent" message until a compatible extension build is added.
+- Quality/codec selection, watermark-free fallback for creator-disabled
+  downloads, photo/audio/subtitle/story/profile/grid saving, batch queues and
+  filename/path controls are not implemented by this change. Those require
+  verified 48.0.4 method paths and additional runtime bridges. Do not mark them
+  as implemented merely because the clean-address hook exists.
