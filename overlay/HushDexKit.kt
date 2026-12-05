@@ -47,14 +47,14 @@ object HushDexKit {
                         isReference(params[6])
                 }
 
-                XposedBridge.log("HushLSP DexKit: photo-save fingerprint candidates=\${candidates.size}")
+                XposedBridge.log("HushLSP DexKit: photo-save fingerprint candidates=${candidates.size}")
                 if (candidates.size == 1) {
                     val reflected = candidates.single().getMethodInstance(targetLoader)
                     HushFeedRuntimeHooks.hookPhotoSaveMethod(reflected)
                     XposedBridge.log("HushLSP DexKit: photo-save fingerprint resolved and registered")
                 } else if (candidates.size > 1) {
                     candidates.take(8).forEach {
-                        XposedBridge.log("HushLSP DexKit: ambiguous candidate \${it.descriptor}")
+                        XposedBridge.log("HushLSP DexKit: ambiguous candidate ${it.descriptor}")
                     }
                     XposedBridge.log("HushLSP DexKit: refusing ambiguous photo-save hook; class-loader fingerprint fallback remains active")
                 } else {
