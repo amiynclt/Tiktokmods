@@ -8,7 +8,7 @@ for name in ("HushFeedCatalog.java","HushFeedCatalogActivity.java","HushFeedRunt
     shutil.copy2(Path("overlay")/name,java/name)
 
 # HushDexKit is Kotlin because DexKit's supported query API is Kotlin-DSL based.
-kotlin_dir=app/"src/main/java/io/hushlsp"; kotlin_dir.mkdir(parents=True,exist_ok=True)
+kotlin_dir=app/"src/main/kotlin/io/hushlsp"; kotlin_dir.mkdir(parents=True,exist_ok=True)
 shutil.copy2(Path("overlay")/"HushDexKit.kt",kotlin_dir/"HushDexKit.kt")
 
 # Add the official DexKit runtime and its FlatBuffers dependency to the starter project.
