@@ -79,6 +79,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookClipboardAccess();
         hookAdvertisingId();
         hookAllowScreenCapture();
+        hookDuetAndStitch();
         targetLoader = lpparam.classLoader;
         hookPhotoSaveJobDiscovery(lpparam);
         hookApplicationAttach(lpparam);
@@ -87,6 +88,43 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
+
+    /**
+     * Runtime equivalent of HushFeed's stable Duet/Stitch permission getters.
+     * It only relaxes the creator's friends-only choice; commercial, private, age and
+     * other independent restrictions are not changed.
+     */
+    private static void hookDuetAndStitch() {
+        hookCreatorSetting("com.ss.android.ugc.aweme.feed.model.Aweme", "getDuetSetting",
+                "hush_download_allow_duet_stitch", false);
+        hookCreatorSetting("com.ss.android.ugc.aweme.feed.model.Aweme", "getStitchSetting",
+                "hush_download_allow_duet_stitch", false);
+        hookCreatorSetting("com.ss.android.ugc.aweme.profile.model.User", "getDuetSetting",
+                "hush_download_allow_duet_stitch", true);
+        hookCreatorSetting("com.ss.android.ugc.aweme.profile.model.User", "getStitchSetting",
+                "hush_download_allow_duet_stitch", true);
+        hookCreatorSetting("com.ss.android.ugc.aweme.feed.model.InteractPermission", "getAllowAddingToStory",
+                "hush_download_allow_add_to_story", true);
+    }
+
+    private static void hookCreatorSetting(String className, String methodName,
+                                           String preference, boolean forceAnyone) {
+        try {
+            XposedHelpers.findAndHookMethod(className, targetLoader, methodName, new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    if (!enabled(preference)) return;
+                    Object result = param.getResult();
+                    if (!(result instanceof Number)) return;
+                    int original = ((Number) result).intValue();
+                    // TikTok's own enum: 0 anyone, 1 friends-only, other values restricted.
+                    if (forceAnyone || original == 1) param.setResult(Integer.valueOf(0));
+                }
+            });
+            XposedBridge.log("HushLSP Downloads: hooked " + className + "->" + methodName);
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP Downloads: " + className + "->" + methodName + " unavailable: " + t);
+        }
+    }
 
     /**
      * Discover TikTok's photo-save job as its obfuscated class is loaded. The signature is the
