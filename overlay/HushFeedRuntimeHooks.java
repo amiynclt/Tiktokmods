@@ -45,6 +45,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final String KEY_VIDEO_CODEC = "hush_download_video_codec";
     private static final String KEY_VIDEO_PREFIX = "hush_download_video_prefix";
     private static final String KEY_PHOTO_PREFIX = "hush_download_photo_prefix";
+    private static final String KEY_VIDEO_DATE = "hush_download_video_date";
+    private static final String KEY_PHOTO_DATE = "hush_download_photo_date";
     private static final String KEY_VIDEO_PATH = "hush_download_video_path";
     private static final String KEY_PHOTO_PATH = "hush_download_photo_path";
     private static final int FLAG_SECURE = 0x00002000;
@@ -255,13 +257,14 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     android.content.ContentValues values =
                             new android.content.ContentValues((android.content.ContentValues) param.args[1]);
                     values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, safe);
-                    String prefix = preferenceString(path.contains("/video/") ? KEY_VIDEO_PREFIX : KEY_PHOTO_PREFIX, "");
-                    if (!prefix.isEmpty()) {
-                        String current = values.getAsString(android.provider.MediaStore.MediaColumns.DISPLAY_NAME);
-                        String clean = safeFilenamePrefix(prefix);
-                        if (current != null && !clean.isEmpty() && !current.startsWith(clean)) {
-                            values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, clean + current);
-                        }
+                    boolean videoMedia = path.contains("/video/");
+                    String prefix = safeFilenamePrefix(preferenceString(videoMedia ? KEY_VIDEO_PREFIX : KEY_PHOTO_PREFIX, ""));
+                    boolean dateStamp = enabled(videoMedia ? KEY_VIDEO_DATE : KEY_PHOTO_DATE);
+                    String stamp = dateStamp ? new java.text.SimpleDateFormat("yyyyMMdd_", java.util.Locale.US).format(new java.util.Date()) : "";
+                    String current = values.getAsString(android.provider.MediaStore.MediaColumns.DISPLAY_NAME);
+                    if (current != null && (!prefix.isEmpty() || !stamp.isEmpty())
+                            && !current.startsWith(prefix + stamp)) {
+                        values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, prefix + stamp + current);
                     }
                     param.args[1] = values;
                 }
