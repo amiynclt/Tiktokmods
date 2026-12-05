@@ -26,10 +26,14 @@ lines = [
     "| Upstream feature | Category | Status | Implementation evidence |",
     "|---|---|---|---|",
 ]
+ported = {
+    "Turn off screen transitions": "CODE PORTED — DEVICE TEST REQUIRED",
+    "Hide the launcher shortcuts": "CODE PORTED — DEVICE TEST REQUIRED",
+}
 for patch in sorted(patches, key=lambda p: (str(p.get("category", "")), str(p.get("name", "")))):
     name = str(patch.get("name", "Unnamed")).replace("|", "\\|").replace("\n", " ")
     category = str(patch.get("category", "Uncategorized")).replace("|", "\\|")
-    lines.append(f"| {name} | {category} | NOT PORTED | — |")
+    status = ported.get(str(patch.get("name", "")), "NOT PORTED")\n    evidence = "HushFeedRuntimeHooks.java" if status.startswith("CODE PORTED") else "—"\n    lines.append(f"| {name} | {category} | {status} | {evidence} |")
 
 lines += [
     "",
