@@ -23,7 +23,7 @@ import de.robv.android.xposed.XSharedPreferences;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 /**
- * First two HushFeed Interface ports. Runtime-only, restricted to TikTok's process.
+ * HushFeed Interface and Privacy runtime ports, restricted to TikTok's process.
  * Each hook fails open: if preferences or framework APIs fail, TikTok retains native behavior.
  */
 public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
@@ -132,14 +132,26 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     }
 
     private static final String[] CONTACT_COLUMNS = {
-        "_id", "_count", "lookup", "display_name", "display_name_alt", "phonetic_name",
-        "photo_id", "photo_uri", "photo_thumb_uri", "in_visible_group", "has_phone_number",
+        "_id", "_count", "lookup", "display_name", "display_name_alt", "display_name_source",
+        "phonetic_name", "phonetic_name_style", "sort_key", "sort_key_alt", "name_raw_contact_id",
+        "photo_id", "photo_file_id", "photo_uri", "photo_thumb_uri", "in_visible_group",
+        "in_default_directory", "is_user_profile", "has_phone_number",
         "contact_last_updated_timestamp", "times_contacted", "last_time_contacted", "starred",
-        "contact_id", "raw_contact_id", "account_name", "account_type", "mimetype",
-        "is_primary", "is_super_primary", "data1", "data2", "data3", "data4", "data5",
-        "data6", "data7", "data8", "data9", "data10", "data11", "data12", "data13",
-        "data14", "data15", "number", "type", "label", "normalized_number", "data_id",
-        "title", "notes", "_display_name", "_size"
+        "pinned", "custom_ringtone", "send_to_voicemail", "contact_presence",
+        "contact_chat_capability", "contact_status", "contact_status_ts",
+        "contact_status_res_package", "contact_status_label", "contact_status_icon",
+        "contact_id", "raw_contact_id", "aggregation_mode", "deleted", "raw_contact_is_read_only",
+        "raw_contact_is_user_profile", "account_name", "account_type", "account_type_and_data_set",
+        "data_set", "sourceid", "version", "dirty", "sync1", "sync2", "sync3", "sync4",
+        "mimetype", "is_primary", "is_super_primary", "is_read_only", "data_version",
+        "data1", "data2", "data3", "data4", "data5", "data6", "data7", "data8", "data9", "data10",
+        "data11", "data12", "data13", "data14", "data15",
+        "data_sync1", "data_sync2", "data_sync3", "data_sync4", "carrier_presence",
+        "preferred_phone_account_component_name", "preferred_phone_account_id",
+        "mode", "chat_capability", "status", "status_ts", "status_res_package", "status_label",
+        "status_icon", "number", "type", "label", "normalized_number", "data_id",
+        "title", "notes", "system_id", "group_visible", "should_sync", "auto_add", "favorites",
+        "group_is_read_only", "summ_count", "summ_phones", "_display_name", "_size"
     };
 
     private static void hookContactQueries() {
