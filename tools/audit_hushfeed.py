@@ -19,6 +19,7 @@ ported = {
     "Block contact list access": "CODE PORTED — DEVICE TEST REQUIRED",
     "Block installed app scanning": "CODE PORTED — DEVICE TEST REQUIRED",
     "Location access governor": "PARTIAL PORT — DEVICE TEST REQUIRED",
+    "Device privacy guard": "PARTIAL PORT — clipboard and Google AdvertisingIdClient hooks; VPN/root subfeatures not ported",
 }
 lines = [
     "# HushFeed implementation audit",
@@ -36,7 +37,7 @@ for patch in sorted(patches, key=lambda p: (str(p.get("category", "")), str(p.ge
     name = str(patch.get("name", "Unnamed")).replace("|", "\\|").replace("\n", " ")
     category = str(patch.get("category", "Uncategorized")).replace("|", "\\|")
     status = ported.get(str(patch.get("name", "")), "NOT PORTED")
-    evidence = "HushFeedRuntimeHooks.java" if status.startswith("CODE PORTED") else "—"
+    evidence = "HushFeedRuntimeHooks.java" if status.startswith("CODE PORTED") or status.startswith("PARTIAL PORT") else "—"
     lines.append(f"| {name} | {category} | {status} | {evidence} |")
 
 lines += [
