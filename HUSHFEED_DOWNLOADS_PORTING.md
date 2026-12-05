@@ -72,6 +72,32 @@ The current upstream catalog contains five entries:
 
 The separate upstream Downloads patch also includes sticker and comment-media saving, sticker format/box controls, saved-sticker automation, comment-media naming, concurrency, metered-network controls, and the native download share-sheet behavior. These are part of the overall Downloads category scope and must be audited separately from Advanced downloads.
 
+
+## Separate upstream Downloads patch — additional options
+
+| Upstream setting | Default | HushLSP status |
+|---|---:|---|
+| download_sticker_format | mp4 | Not ported |
+| dm_sticker_save_box | true | Not ported |
+| save_new_saved_stickers | false | Not ported |
+| download_sticker_path | DCIM/TikTok | Not ported |
+| download_comment_media_filename_template | comment_{date}_{media_id} | Not ported |
+| down_watermark | true | Partial: video clean-address preference only; photo and sticker paths are not ported |
+| skip_post_download_share_sheet | false | Not ported |
+
+The Downloads patch reuses several Advanced downloads settings (photo preservation, concurrency, metered-network policy, folders and filename templates). Those shared settings are listed above and must not be counted as complete merely because one native video path uses them.
+
+## Additional behavior included in category acceptance
+
+- Watermark-free downloads for both videos and photo posts, including creator-disabled native saves where the upstream patch supports it.
+- TikTok Lite-compatible clean saves where applicable.
+- Sticker downloads from DMs and saving newly received saved stickers.
+- Comment media downloads and their naming rules.
+- Native post-download share-sheet suppression when enabled.
+- Full path and filename template support, not only prefixes and date stamps.
+- Concurrent download limits and unmetered-network-only behavior.
+- Separate photo/audio/video routing with safe native fallbacks.
+
 ## Runtime constraints and implementation requirements
 
 HushFeed's Advanced downloads patch injects calls into TikTok's DEX at specific method fingerprints. Those insertions cover the native save entry point, the photo-save job, photo gallery-copy completion, story play-area binding and view creation, profile-avatar long-press listeners, and settings initialization. The upstream extension then supplies the download engine, media transport, queue/progress, filename formatting, audio extraction/transcoding, original-photo handling, covers, stories, profile pictures, and share-sheet actions.
