@@ -67,3 +67,25 @@ starts as NOT PORTED. Status changes must be backed by source changes and tests;
 the audit generator never marks a feature complete automatically.
 
 - Downloads: Allow screenshots and Circle to Search now has an opt-in runtime Window FLAG_SECURE guard. This is a runtime approximation of upstream behavior, not the upstream DEX-scoped patch; verify on device and restart TikTok after changing it.
+
+
+## Runtime DEX extension loader (new foundation)
+
+HushLSP now contains an optional in-memory DEX loader, bootstrapped only in the
+TikTok process. It reads `assets/hush-runtime.dex`, creates an
+`InMemoryDexClassLoader` with TikTok's class loader as parent, and invokes
+`io.hushlsp.runtime.EntryPoint.install(ClassLoader, Object)`. The extension
+can add classes and register further LSPosed hooks without changing TikTok's
+installed APK. The loader validates the DEX magic, is one-shot per process,
+and logs failures without preventing the existing module hooks from loading.
+
+Important limitations:
+- This is class injection, not arbitrary rewriting of already-loaded ART methods.
+  Existing TikTok methods still need verified LSPosed hooks or a supported ART
+  instrumentation backend.
+- The current repository does not yet package `hush-runtime.dex`. Until a
+  compatible extension payload is built and added, the loader intentionally logs
+  that the payload is absent and leaves existing hooks active.
+- No Advanced Downloads behavior is marked implemented by this loader. Quality
+  selection, codec switching, watermark removal, media extraction and batch
+  saving still require TikTok 48.0.4 call-site research and real implementations.
