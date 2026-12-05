@@ -50,6 +50,7 @@ public final class HushDexKit {
                     resolved = method;
                     matches++;
                 }
+                discoverAvatarHandlers(bridge, targetLoader);
                 XposedBridge.log("HushLSP DexKit: photo-save fingerprint candidates=" + matches);
                 if (matches == 1 && resolved != null) {
                     HushFeedRuntimeHooks.hookPhotoSaveMethod(resolved);
@@ -68,7 +69,48 @@ public final class HushDexKit {
         });
     }
 
-    private static boolean isPhotoSaveSignature(Method method) {
+
+    /** NexAlloy-style runtime fingerprint port of HushFeed's two avatar long-press handlers. */
+    private static void discoverAvatarHandlers(DexKitBridge bridge, ClassLoader loader) {
+        try {
+            MethodMatcher own = MethodMatcher.create().returnType("void").paramCount(1, 2)
+                    .usingStrings("long_press", "long_hold_head", "photo", "video");
+            MethodMatcher other = MethodMatcher.create().returnType("void").paramCount(1, 2)
+                    .usingStrings("long_press", "long_hold_head")
+                    .not(MethodMatcher.create().usingStrings("photo"));
+            java.util.List<?> ownRows = bridge.findMethod(FindMethod.create().matcher(own));
+            java.util.List<?> otherRows = bridge.findMethod(FindMethod.create().matcher(other));
+            java.util.Set<String> hooked = new java.util.HashSet<>();
+            int accepted = 0;
+            for (java.util.List<?> rows : java.util.Arrays.asList(ownRows, otherRows)) {
+                for (Object data : rows) {
+                    Method method = (Method) data.getClass().getMethod("getMethodInstance", ClassLoader.class)
+                            .invoke(data, loader);
+                    if (!isAvatarLongPressSignature(method)) continue;
+                    String key = method.toGenericString();
+                    if (!hooked.add(key)) continue;
+                    HushFeedRuntimeHooks.hookProfileAvatarMethod(method);
+                    accepted++;
+                }
+            }
+            XposedBridge.log("HushLSP DexKit: HushFeed avatar long-press fingerprint matches=" + accepted);
+            HushHookStatus.report("profile_avatar_discovery", accepted == 0 ? "NO_MATCH" : "MATCHED",
+                    "HushFeed avatar gesture fingerprints resolved " + accepted + " method(s)");
+        } catch (Throwable error) {
+            XposedBridge.log("HushLSP DexKit: avatar fingerprint discovery failed: " + error);
+            HushHookStatus.report("profile_avatar_discovery", "FAILED", String.valueOf(error));
+        }
+    }
+
+    private static boolean isAvatarLongPressSignature(Method method) {
+        if (method.getReturnType() != void.class) return false;
+        Class<?>[] p = method.getParameterTypes();
+        if (Modifier.isStatic(method.getModifiers())) {
+            return p.length == 2 && android.view.View.class.isAssignableFrom(p[1]);
+        }
+        return p.length == 1 && android.view.View.class.isAssignableFrom(p[0]);
+    }
+\n    private static boolean isPhotoSaveSignature(Method method) {
         Class<?>[] p = method.getParameterTypes();
         return Modifier.isStatic(method.getModifiers()) && method.getReturnType() == void.class
                 && p.length == 10 && p[0] == method.getDeclaringClass()
