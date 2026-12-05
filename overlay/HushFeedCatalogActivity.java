@@ -60,6 +60,11 @@ public class HushFeedCatalogActivity extends Activity {
   EditText photoPrefix=new EditText(this);photoPrefix.setSingleLine(true);photoPrefix.setTextColor(Color.WHITE);photoPrefix.setHintTextColor(MUTED);photoPrefix.setHint("Optional, e.g. TikTok_");photoPrefix.setText(prefs().getString("hush_download_photo_prefix",""));card.addView(photoPrefix);
   Switch videoDate=new Switch(this);videoDate.setText("Add date to video filenames");videoDate.setTextColor(Color.WHITE);videoDate.setChecked(prefs().getBoolean("hush_download_video_date",false));card.addView(videoDate);
   Switch photoDate=new Switch(this);photoDate.setText("Add date to photo filenames");photoDate.setTextColor(Color.WHITE);photoDate.setChecked(prefs().getBoolean("hush_download_photo_date",false));card.addView(photoDate);
+  TextView concurrencyLabel=txt("Maximum simultaneous photo saves",13,Color.WHITE,true);concurrencyLabel.setPadding(0,dp(10),0,0);card.addView(concurrencyLabel);
+  String[] concurrencyNames={"1 at a time","2 at a time","3 at a time","4 at a time","5 at a time"};int[] concurrencyValues={1,2,3,4,5};
+  Spinner concurrency=new Spinner(this);concurrency.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,concurrencyNames));
+  concurrency.setSelection(Math.max(0,Math.min(4,prefs().getInt("hush_download_saves_at_once",3)-1)));card.addView(concurrency);
+  Switch unmetered=new Switch(this);unmetered.setText("Download photos on unmetered networks only");unmetered.setTextColor(Color.WHITE);unmetered.setChecked(prefs().getBoolean("hush_download_unmetered_only",false));card.addView(unmetered);
   TextView note=txt("Quality selection uses TikTok's listed playable renditions. Codec preference applies when a specific quality is selected; Automatic leaves rendition choice to TikTok. DASH videos stay on TikTok's native route to preserve separate audio. HEVC may not play on every device.",11,MUTED,false);note.setPadding(0,dp(8),0,0);card.addView(note);
   Button save=new Button(this);save.setText("Save download options");save.setOnClickListener(v->{
    String vp=videoPrefix.getText().toString().trim(),pp=photoPrefix.getText().toString().trim();
@@ -67,7 +72,8 @@ public class HushFeedCatalogActivity extends Activity {
    prefs().edit().putString("hush_download_video_quality",qualityValues[quality.getSelectedItemPosition()])
     .putString("hush_download_video_codec",codecValues[codec.getSelectedItemPosition()])
     .putString("hush_download_video_prefix",vp).putString("hush_download_photo_prefix",pp)
-    .putBoolean("hush_download_video_date",videoDate.isChecked()).putBoolean("hush_download_photo_date",photoDate.isChecked()).commit();
+    .putBoolean("hush_download_video_date",videoDate.isChecked()).putBoolean("hush_download_photo_date",photoDate.isChecked())
+    .putInt("hush_download_saves_at_once",concurrencyValues[concurrency.getSelectedItemPosition()]).putBoolean("hush_download_unmetered_only",unmetered.isChecked()).commit();
    exposePrefsToLsposed();Toast.makeText(this,"Download options saved. Restart TikTok.",Toast.LENGTH_SHORT).show();
   });card.addView(save);
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);page.addView(card,p);
