@@ -4,7 +4,7 @@ import os, shutil, xml.etree.ElementTree as ET
 
 root=Path(os.environ["PROJECT_DIR"]); app=root/"app"
 java=app/"src/main/java/io/hushlsp"; java.mkdir(parents=True,exist_ok=True)
-for name in ("HushFeedCatalog.java","HushFeedCatalogActivity.java"):
+for name in ("HushFeedCatalog.java","HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java"):
     shutil.copy2(Path("overlay")/name,java/name)
 
 manifest=app/"src/main/AndroidManifest.xml"
@@ -41,4 +41,10 @@ if settings.exists():
         source=source[:start]+source[end+1:]
         settings.write_text(source)
 
-print("Applied HushFeed reference UI only; experimental standalone feature removed.")
+# Register the runtime hook as an LSPosed entry point.
+for entry in (app/"src/main").rglob("xposed_init"):
+    lines=entry.read_text().splitlines() if entry.exists() else []
+    if "io.hushlsp.HushFeedRuntimeHooks" not in lines:
+        lines.append("io.hushlsp.HushFeedRuntimeHooks")
+    entry.write_text("\\n".join(lines)+"\\n")
+print("Applied HushFeed Interface runtime ports and reference UI.")
