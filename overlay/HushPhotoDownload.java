@@ -77,8 +77,20 @@ public final class HushPhotoDownload {
                 for (int i = 0; i < work.size(); i++) {
                     boolean saved = false;
                     for (String candidate : work.get(i)) {
-                        try { saveOne(candidate, aid, positions.get(i), prefix, date); saved = true; break; }
-                        catch (Throwable error) { XposedBridge.log("HushLSP photo source failed; trying fallback: " + error); }
+                        for (int attempt = 0; attempt < 2 && !saved; attempt++) {
+                            try {
+                                saveOne(candidate, aid, positions.get(i), prefix, date);
+                                saved = true;
+                            } catch (Throwable error) {
+                                XposedBridge.log("HushLSP photo source attempt " + (attempt + 1) + " failed: " + error);
+                                if (attempt == 0) {
+                                    try { Thread.sleep(500L); } catch (InterruptedException interrupted) {
+                                        Thread.currentThread().interrupt(); break;
+                                    }
+                                }
+                            }
+                        }
+                        if (saved) break;
                     }
                     if (!saved) XposedBridge.log("HushLSP: no available source for selected photo " + (positions.get(i) + 1));
                 }
@@ -154,7 +166,13 @@ public final class HushPhotoDownload {
                     if (out == null) throw new java.io.IOException("MediaStore output stream unavailable");
                     byte[] buffer = new byte[32768];
                     int count;
-                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                    long total = 0;
+                    while ((count = in.read(buffer)) != -1) {
+                        total += count;
+                        if (total > 100L * 1024L * 1024L) throw new java.io.IOException("Image exceeds 100 MB safety limit");
+                        out.write(buffer, 0, count);
+                    }
+                    if (total == 0) throw new java.io.IOException("Empty image response");
                     out.flush();
                 }
             } finally { connection.disconnect(); }
