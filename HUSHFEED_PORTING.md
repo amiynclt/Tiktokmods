@@ -65,3 +65,5 @@ that a hook resolves or that behavior works in TikTok.
 The build generates HUSHFEED_PORT_AUDIT.md from the upstream catalog. Every entry
 starts as NOT PORTED. Status changes must be backed by source changes and tests;
 the audit generator never marks a feature complete automatically.
+
+- Downloads: Allow screenshots and Circle to Search now has an opt-in runtime Window FLAG_SECURE guard. This is a runtime approximation of upstream behavior, not the upstream DEX-scoped patch; verify on device and restart TikTok after changing it.
