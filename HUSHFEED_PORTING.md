@@ -126,5 +126,6 @@ Important limitations:
 - Added a quality selector to TikTok's existing Video.getDownloadAddr() path. Supported choices: Automatic, highest, 1080p, 720p, 540p, 480p, 360p and lowest. It reads the raw bitrate gear list and chooses a usable UrlModel; it deliberately leaves DASH videos on TikTok's native route because DASH audio is a separate track.
 - Added a codec preference for Automatic (H.264 first), H.264 only, or HEVC first. ByteVC2 is not selected because it is not broadly playable outside TikTok.
 - Added separate video and photo filename prefixes to the MediaStore save path. Prefixes are sanitized and capped at 32 characters.
+- Added independent date-stamp options for video and photo filenames (`yyyyMMdd_`), applied before the original filename.
 - Quality selection and clean-address preference now share one getDownloadAddr hook so one before-hook cannot short-circuit the other.
 - These are source-level runtime implementations. The current CI build and on-device behavior still need verification; a hook resolving is not established merely by compiling.
