@@ -225,7 +225,7 @@ public final class HushPhotoDownload {
             String caption = safe(property(aweme, "getDesc", "desc"));
             json.put("caption", caption);
             if (enabled("hush_download_tags")) {
-                java.util.regex.Matcher tags = java.util.regex.Pattern.compile("(?<!\\\\w)#([\\\\p{L}\\\\p{N}_]+)").matcher(caption);
+                java.util.regex.Matcher tags = java.util.regex.Pattern.compile("(?<!\\w)#([\\p{L}\\p{N}_]+)").matcher(caption);
                 JSONArray tagList = new JSONArray();
                 while (tags.find()) tagList.put(tags.group(1));
                 json.put("hashtags", tagList);
