@@ -267,22 +267,22 @@ public final class HushPhotoDownload {
         if (json == null || app == null || Build.VERSION.SDK_INT < 29) return;
         JSONObject data = new JSONObject(json);
         StringBuilder text = new StringBuilder();
-        text.append("TikTok photo post details\\n")
-                .append("Post ID: ").append(data.optString("post_id")).append('\\n')
-                .append("Creator: ").append(data.optString("creator")).append('\\n')
-                .append("Username: ").append(data.optString("username")).append('\\n')
-                .append("Created at (Unix seconds): ").append(data.optLong("created_at")).append('\\n')
-                .append("Images: ").append(data.optInt("image_count")).append('\\n')
-                .append("Caption: ").append(data.optString("caption")).append('\\n');
+        text.append("TikTok photo post details\n")
+                .append("Post ID: ").append(data.optString("post_id")).append('\n')
+                .append("Creator: ").append(data.optString("creator")).append('\n')
+                .append("Username: ").append(data.optString("username")).append('\n')
+                .append("Created at (Unix seconds): ").append(data.optLong("created_at")).append('\n')
+                .append("Images: ").append(data.optInt("image_count")).append('\n')
+                .append("Caption: ").append(data.optString("caption")).append('\n');
         JSONObject stats = data.optJSONObject("statistics");
-        if (stats != null) text.append("Statistics: ").append(stats.toString()).append('\\n');
+        if (stats != null) text.append("Statistics: ").append(stats.toString()).append('\n');
         JSONObject sound = data.optJSONObject("sound");
-        if (sound != null) text.append("Sound: ").append(sound.optString("title")).append(" — ").append(sound.optString("author")).append('\\n');
+        if (sound != null) text.append("Sound: ").append(sound.optString("title")).append(" — ").append(sound.optString("author")).append('\n');
         JSONArray tags = data.optJSONArray("hashtags");
         if (tags != null && tags.length() > 0) {
             text.append("Hashtags: ");
             for (int i = 0; i < tags.length(); i++) { if (i > 0) text.append(", "); text.append('#').append(tags.optString(i)); }
-            text.append('\\n');
+            text.append('\n');
         }
         String date = createdAtSeconds > 0L
                 ? new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(createdAtSeconds * 1000L)) : "unknown_date";
