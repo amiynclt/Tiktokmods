@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
 import android.util.Log;
+import org.json.JSONObject;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -75,12 +76,16 @@ public final class HushPhotoDownload {
             Object created = property(aweme, "getCreateTime", "createTime");
             final long createdAtSeconds = created instanceof Number ? ((Number) created).longValue() : 0L;
             final boolean includeDate = enabled("hush_download_photo_date");
+            final String detailsJson = enabled("hush_download_details_json")
+                    ? buildDetailsJson(aweme, aid, creator, createdAtSeconds, images.size()) : null;
+            final String photoPath = prefString("hush_download_photo_path", "DCIM/TikTok");
             final List<List<String>> work = new ArrayList<>(urls);
             final List<Integer> positions = new ArrayList<>(chosen);
             final String prefix = prefString("hush_download_photo_prefix", "");
             final String template = prefString("hush_download_photo_filename_template",
                     "{creator}_{date}_{video_id}_{index}");
             QUEUE.execute(() -> {
+                boolean anySaved = false;
                 for (int i = 0; i < work.size(); i++) {
                     boolean saved = false;
                     for (String candidate : work.get(i)) {
@@ -99,7 +104,12 @@ public final class HushPhotoDownload {
                         }
                         if (saved) break;
                     }
-                    if (!saved) XposedBridge.log("HushLSP: no available source for selected photo " + (positions.get(i) + 1));
+                    if (saved) anySaved = true;
+                    else XposedBridge.log("HushLSP: no available source for selected photo " + (positions.get(i) + 1));
+                }
+                if (anySaved && detailsJson != null) {
+                    try { saveDetailsJson(detailsJson, creator, aid, createdAtSeconds, photoPath); }
+                    catch (Throwable error) { XposedBridge.log("HushLSP photo details JSON save failed: " + error); }
                 }
             });
             return true;
@@ -200,6 +210,70 @@ public final class HushPhotoDownload {
             complete = true;
         } finally {
             if (!complete) context.getContentResolver().delete(row, null, null);
+        }
+    }
+
+    private static String buildDetailsJson(Object aweme, String aid, String creator, long createdAtSeconds, int imageCount) {
+        try {
+            JSONObject json = new JSONObject();
+            json.put("platform", "TikTok");
+            json.put("post_id", aid);
+            json.put("creator", creator);
+            Object author = property(aweme, "getAuthor", "author");
+            json.put("username", safe(property(author, "getUniqueId", "uniqueId")));
+            json.put("caption", safe(property(aweme, "getDesc", "desc")));
+            json.put("created_at", createdAtSeconds);
+            json.put("image_count", imageCount);
+            Object stats = property(aweme, "getStatistics", "statistics");
+            if (stats != null) {
+                JSONObject counts = new JSONObject();
+                putNumber(counts, "likes", property(stats, "getDiggCount", "diggCount"));
+                putNumber(counts, "comments", property(stats, "getCommentCount", "commentCount"));
+                putNumber(counts, "shares", property(stats, "getShareCount", "shareCount"));
+                putNumber(counts, "plays", property(stats, "getPlayCount", "playCount"));
+                json.put("statistics", counts);
+            }
+            Object music = property(aweme, "getMusic", "music");
+            if (music != null) {
+                JSONObject sound = new JSONObject();
+                sound.put("title", safe(property(music, "getTitle", "title")));
+                sound.put("author", safe(property(music, "getAuthorName", "authorName")));
+                json.put("sound", sound);
+            }
+            return json.toString(2);
+        } catch (Throwable error) {
+            XposedBridge.log("HushLSP could not prepare photo details JSON: " + error);
+            return null;
+        }
+    }
+
+    private static void putNumber(JSONObject target, String key, Object value) throws Exception {
+        if (value instanceof Number) target.put(key, ((Number) value).longValue());
+    }
+
+    private static void saveDetailsJson(String json, String creator, String aid, long createdAtSeconds, String folder) throws Exception {
+        if (json == null || app == null || Build.VERSION.SDK_INT < 29) return;
+        String date = createdAtSeconds > 0L
+                ? new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(createdAtSeconds * 1000L)) : "unknown_date";
+        String name = clean(creator) + "_" + date + "_" + clean(aid) + "_details.json";
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, safePath(folder));
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri row = app.getContentResolver().insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        if (row == null) throw new IllegalStateException("MediaStore refused details JSON row");
+        boolean complete = false;
+        try (OutputStream out = app.getContentResolver().openOutputStream(row, "w")) {
+            if (out == null) throw new java.io.IOException("JSON output stream unavailable");
+            out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.flush();
+            ContentValues publish = new ContentValues();
+            publish.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            app.getContentResolver().update(row, publish, null, null);
+            complete = true;
+        } finally {
+            if (!complete) app.getContentResolver().delete(row, null, null);
         }
     }
 
