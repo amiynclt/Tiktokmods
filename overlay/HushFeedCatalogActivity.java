@@ -120,7 +120,7 @@ public class HushFeedCatalogActivity extends Activity {
   LinearLayout page=new LinearLayout(this);page.setPadding(dp(18),dp(18),dp(18),dp(32));page.setOrientation(1);scroll.addView(page);
   TextView title=txt("HushLSP",24,Color.WHITE,true);page.addView(title);
   TextView sub=txt("TikTok 48.0.4 • Runtime controls only",13,MUTED,false);sub.setPadding(0,dp(5),0,dp(14));page.addView(sub);
-  TextView info=txt("Only settings with an implemented runtime hook are shown here. The old 147-item reference catalogue and its non-working entries have been removed.",13,Color.rgb(165,220,205),false);
+  TextView info=txt("Only controls with runtime code are shown here. Some still require device testing; no reference-only placeholder entries remain.",13,Color.rgb(165,220,205),false);
   info.setPadding(dp(14),dp(12),dp(14),dp(12));info.setBackground(bg(PANEL,14));page.addView(info);
   addRuntimeSwitches(page);
   setContentView(scroll);
