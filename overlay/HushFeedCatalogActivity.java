@@ -15,8 +15,8 @@ import java.util.*;
 /** Read-only port tracker: deliberately no fake switches for hooks that do not exist yet. */
 public class HushFeedCatalogActivity extends Activity {
  private static final int BG=Color.rgb(10,13,22), PANEL=Color.rgb(21,27,42), MUTED=Color.rgb(155,166,190), ACCENT=Color.rgb(105,225,205);
- private LinearLayout list; private EditText search; private String category="All"; private final List<View> rows=new ArrayList<>(); private final List<String[]> data=new ArrayList<>();
- @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);for(String[] e:HushFeedCatalog.ITEMS)data.add(e);build();}
+ private LinearLayout list;
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);build();}
  private int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
  private GradientDrawable bg(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));d.setStroke(dp(1),Color.rgb(42,53,73));return d;}
  private TextView txt(String s,int z,int c,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);if(bold)t.setTypeface(null,Typeface.BOLD);return t;}
@@ -114,12 +114,16 @@ public class HushFeedCatalogActivity extends Activity {
   sw.setOnCheckedChangeListener((button,checked)->{prefs().edit().putBoolean(key,checked).commit();exposePrefsToLsposed(); });
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);page.addView(card,p);
  }
- private void build(){exposePrefsToLsposed();ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);LinearLayout page=new LinearLayout(this);page.setPadding(dp(18),dp(18),dp(18),dp(32));page.setOrientation(1);scroll.addView(page);
- TextView title=txt("HushFeed feature library",23,Color.WHITE,true);page.addView(title);TextView sub=txt("Upstream "+HushFeedCatalog.VERSION+" • "+data.size()+" patches • TikTok 48.0.4",12,MUTED,false);sub.setPadding(0,dp(5),0,dp(14));page.addView(sub);
- TextView warning=txt("PORT STATUS — The controls above are implemented runtime ports. The library below is the upstream HushFeed reference; entries without an active control are not implemented.",13,Color.rgb(255,210,140),false);warning.setPadding(dp(14),dp(12),dp(14),dp(12));warning.setBackground(bg(Color.rgb(44,34,23),14));page.addView(warning);addRuntimeSwitches(page);
- search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(MUTED);search.setHint("Search all HushFeed features");search.setBackground(bg(PANEL,13));search.setPadding(dp(14),0,dp(14),0);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(48));sp.topMargin=dp(14);page.addView(search,sp);
- HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);LinearLayout chips=new LinearLayout(this);chips.setPadding(0,dp(12),0,dp(12));String[] cats={"All","Interface","Privacy","Inbox","Downloads","Feed","Interaction","Playback","Performance","Comments","Settings","Search"};for(String c:cats){TextView chip=txt(c,12,Color.WHITE,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),dp(9),dp(13),dp(9));chip.setBackground(bg(c.equals("All")?Color.rgb(28,92,83):PANEL,22));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.rightMargin=dp(7);chips.addView(chip,cp);chip.setOnClickListener(v->{category=c;refresh();});}hs.addView(chips);page.addView(hs);
- list=new LinearLayout(this);list.setOrientation(1);page.addView(list);setContentView(scroll);
- search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){refresh();}public void afterTextChanged(Editable e){}});refresh();}
- private void refresh(){list.removeAllViews();String q=search.getText().toString().toLowerCase(Locale.ROOT);Map<String,List<String[]>> groups=new LinkedHashMap<>();for(String[] e:data){if(!category.equals("All")&&!category.equals(e[1]))continue;if(!q.isEmpty()&&!e[0].toLowerCase(Locale.ROOT).contains(q)&&!e[2].toLowerCase(Locale.ROOT).contains(q)&&!e[1].toLowerCase(Locale.ROOT).contains(q))continue;groups.computeIfAbsent(e[1],k->new ArrayList<>()).add(e);}for(Map.Entry<String,List<String[]>> g:groups.entrySet()){LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(14),dp(14),dp(8));card.setBackground(bg(PANEL,16));TextView head=txt(g.getKey().toUpperCase(Locale.ROOT)+"  •  "+g.getValue().size(),11,ACCENT,true);card.addView(head);for(String[] e:g.getValue()){LinearLayout item=new LinearLayout(this);item.setOrientation(1);item.setPadding(0,dp(11),0,dp(11));item.addView(txt(e[0],14,Color.WHITE,true));TextView desc=txt(e[2],12,MUTED,false);desc.setPadding(0,dp(4),0,dp(6));item.addView(desc);TextView state=txt("NOT PORTED • no runtime hook",10,Color.rgb(255,190,125),true);item.addView(state);card.addView(item);View line=new View(this);line.setBackgroundColor(Color.rgb(43,52,69));card.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));}LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(12);list.addView(card,p);}}
+ private void build(){
+  exposePrefsToLsposed();
+  ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);
+  LinearLayout page=new LinearLayout(this);page.setPadding(dp(18),dp(18),dp(18),dp(32));page.setOrientation(1);scroll.addView(page);
+  TextView title=txt("HushLSP",24,Color.WHITE,true);page.addView(title);
+  TextView sub=txt("TikTok 48.0.4 • Runtime controls only",13,MUTED,false);sub.setPadding(0,dp(5),0,dp(14));page.addView(sub);
+  TextView info=txt("Only settings with an implemented runtime hook are shown here. The old 147-item reference catalogue and its non-working entries have been removed.",13,Color.rgb(165,220,205),false);
+  info.setPadding(dp(14),dp(12),dp(14),dp(12));info.setBackground(bg(PANEL,14));page.addView(info);
+  addRuntimeSwitches(page);
+  setContentView(scroll);
+ }
+
 }
