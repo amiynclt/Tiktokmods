@@ -59,6 +59,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static volatile boolean shortcutCleanupDone;
     private static volatile ClassLoader targetLoader;
     private static final Set<String> PHOTO_JOB_HOOKS = Collections.synchronizedSet(new HashSet<String>());
+    private static final Set<String> PRIVACY_REPORTER_HOOKS = Collections.synchronizedSet(new HashSet<String>());
+    private static final Set<String> STORY_COMPONENT_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final ThreadLocal<Boolean> PHOTO_SCAN_ACTIVE = new ThreadLocal<Boolean>();
 
     private static boolean enabled(String key) {
@@ -249,6 +251,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                                 && method.getParameterTypes()[0] == String.class);
                         if (!match || method.getReturnType() != void.class) continue;
                         final String preference = key;
+                        final String hookKey = method.toGenericString();
+                        if (!PRIVACY_REPORTER_HOOKS.add(hookKey)) continue;
                         try {
                             XposedBridge.hookMethod(method, new XC_MethodHook() {
                                 @Override protected void beforeHookedMethod(MethodHookParam call) {
@@ -257,6 +261,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                             });
                             XposedBridge.log("HushLSP Privacy: hooked " + method.toGenericString());
                         } catch (Throwable error) {
+                            PRIVACY_REPORTER_HOOKS.remove(hookKey);
                             XposedBridge.log("HushLSP Privacy: reporter hook failed: " + error);
                         }
                     }
@@ -276,7 +281,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     if (!(result instanceof Class)) return;
                     Class<?> type = (Class<?>) result;
                     if (type.getClassLoader() != lpparam.classLoader
-                            || !type.getName().endsWith(".StoryImmersivePlayAreaComponent")) return;
+                            || !type.getName().endsWith(".StoryImmersivePlayAreaComponent")
+                            || !STORY_COMPONENT_HOOKS.add(type.getName())) return;
                     try {
                         for (Method method : type.getDeclaredMethods()) {
                             Class<?>[] p = method.getParameterTypes();
@@ -299,6 +305,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                         }
                         XposedBridge.log("HushLSP Downloads: story play-area hooks registered for " + type.getName());
                     } catch (Throwable error) {
+                        STORY_COMPONENT_HOOKS.remove(type.getName());
                         XposedBridge.log("HushLSP Downloads: story play-area inspection failed: " + error);
                     }
                 }
