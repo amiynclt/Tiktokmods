@@ -1,0 +1,121 @@
+package io.hushlsp;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.pm.ShortcutManager;
+import android.os.Build;
+
+import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.List;
+
+import de.robv.android.xposed.IXposedHookLoadPackage;
+import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XposedBridge;
+import de.robv.android.xposed.XposedHelpers;
+import de.robv.android.xposed.XSharedPreferences;
+import de.robv.android.xposed.callbacks.XC_LoadPackage;
+
+/**
+ * First two HushFeed Interface ports. Runtime-only, restricted to TikTok's process.
+ * Each hook fails open: if preferences or framework APIs fail, TikTok retains native behavior.
+ */
+public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
+    private static final String TARGET = "com.zhiliaoapp.musically";
+    private static final String PREF_FILE = "io.hushlsp_preferences";
+    private static final String KEY_NO_TRANSITIONS = "hush_interface_no_transitions";
+    private static final String KEY_HIDE_SHORTCUTS = "hush_interface_hide_shortcuts";
+    private static volatile boolean shortcutCleanupDone;
+
+    private static boolean enabled(String key) {
+        try {
+            XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREF_FILE);
+            p.reload();
+            return p.getBoolean(key, false);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @Override
+    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
+        if (!TARGET.equals(lpparam.packageName)) return;
+        hookTransitions();
+        hookShortcutPublishing();
+        hookShortcutCleanup();
+        XposedBridge.log("HushLSP: HushFeed Interface runtime hooks loaded");
+    }
+
+    private static void hookTransitions() {
+        try {
+            XposedHelpers.findAndHookMethod(Activity.class, "overridePendingTransition",
+                    int.class, int.class, new XC_MethodHook() {
+                        @Override protected void beforeHookedMethod(MethodHookParam param) {
+                            if (!enabled(KEY_NO_TRANSITIONS)) return;
+                            param.args[0] = 0;
+                            param.args[1] = 0;
+                        }
+                    });
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP: screen transition hook unavailable: " + t);
+        }
+
+        // Android 14 introduced Activity.overrideActivityTransition. Hook it only when present.
+        try {
+            for (Method m : Activity.class.getDeclaredMethods()) {
+                if (!"overrideActivityTransition".equals(m.getName())) continue;
+                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam param) {
+                        if (!enabled(KEY_NO_TRANSITIONS)) return;
+                        for (int i = 1; i < param.args.length; i++) {
+                            if (param.args[i] instanceof Integer) param.args[i] = 0;
+                        }
+                    }
+                });
+            }
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP: Android 14 transition hook unavailable: " + t);
+        }
+    }
+
+    private static void hookShortcutPublishing() {
+        if (Build.VERSION.SDK_INT < 25) return;
+        for (String method : new String[]{"setDynamicShortcuts", "addDynamicShortcuts"}) {
+            try {
+                XposedBridge.hookAllMethods(ShortcutManager.class, method, new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam param) {
+                        if (!enabled(KEY_HIDE_SHORTCUTS)) return;
+                        if (param.args.length > 0 && param.args[0] instanceof List) {
+                            param.args[0] = Collections.emptyList();
+                        }
+                    }
+                });
+            } catch (Throwable t) {
+                XposedBridge.log("HushLSP: shortcut publish hook " + method + " unavailable: " + t);
+            }
+        }
+    }
+
+    private static void hookShortcutCleanup() {
+        if (Build.VERSION.SDK_INT < 25) return;
+        try {
+            XposedBridge.hookAllMethods(Activity.class, "onCreate", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    if (shortcutCleanupDone || !enabled(KEY_HIDE_SHORTCUTS)) return;
+                    Activity activity = (Activity) param.thisObject;
+                    if (!TARGET.equals(activity.getPackageName())) return;
+                    shortcutCleanupDone = true;
+                    try {
+                        ShortcutManager manager = (ShortcutManager)
+                                activity.getSystemService(Context.SHORTCUT_SERVICE);
+                        if (manager != null) manager.removeAllDynamicShortcuts();
+                    } catch (Throwable t) {
+                        XposedBridge.log("HushLSP: could not clear TikTok dynamic shortcuts: " + t);
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP: shortcut cleanup hook unavailable: " + t);
+        }
+    }
+}
