@@ -73,6 +73,13 @@ The current upstream catalog contains five entries:
 The separate upstream Downloads patch also includes sticker and comment-media saving, sticker format/box controls, saved-sticker automation, comment-media naming, concurrency, metered-network controls, and the native download share-sheet behavior. These are part of the overall Downloads category scope and must be audited separately from Advanced downloads.
 
 
+## New runtime implementation — screen-capture detection callback suppression
+
+- TikTok's calls to `Activity.registerScreenCaptureCallback` and `unregisterScreenCaptureCallback` are suppressed inside the TikTok process.
+- This mirrors the upstream patch's Android Activity callback suppression without changing the installed TikTok APK.
+- This is partial parity: upstream also neutralizes two internal display-added/display-removed handlers and checks every matching call site in the target APK. Those internal handlers are not yet identified or verified for TikTok 48.0.4.
+- The hook is always on, matching the upstream patch's no-toggle behavior. Android versions without these Activity APIs simply have no matching methods to hook.
+
 ## New runtime implementation — Duet, Stitch and Add to Story
 
 - Hooks the stable TikTok model getters `Aweme.getDuetSetting()`, `Aweme.getStitchSetting()`, `User.getDuetSetting()`, `User.getStitchSetting()`, and `InteractPermission.getAllowAddingToStory()`.
