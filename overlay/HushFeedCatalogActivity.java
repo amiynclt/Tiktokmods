@@ -33,11 +33,15 @@ public class HushFeedCatalogActivity extends Activity {
   addSwitch(page,"Location access governor","Blocks LocationManager reads and update registrations inside TikTok. Network-side location APIs are not covered by this runtime hook.","hush_privacy_block_location");
   addSwitch(page,"Block clipboard reads","Returns no clipboard content and reports no primary clip to TikTok.","hush_privacy_block_clipboard");
   addSwitch(page,"Block advertising ID","Returns the standard all-zero advertising ID and reports ad tracking as limited. This covers Google AdvertisingIdClient.Info when present; other SDK-specific paths may remain.","hush_privacy_block_ad_id");
+  addSwitch(page,"Ghost mode: hide story views","Suppresses TikTok story-view and story-interaction report methods when their named runtime API is present. Previously recorded views cannot be undone.","hush_privacy_ghost_story_views");
+  addSwitch(page,"Ghost mode: hide profile visits","Suppresses the profile-view report method when TikTok loads its named ProfileViewerApiService. Previously recorded visits cannot be undone.","hush_privacy_ghost_profile_views");
+  addSwitch(page,"Ghost mode: hide typing status","Suppresses the one-string typing-status sender when TikTok loads its named TypingStatusSenderTimer.","hush_privacy_ghost_typing");
   TextView downloads=txt("ACTIVE RUNTIME PORTS — DOWNLOADS",12,ACCENT,true);downloads.setPadding(0,dp(18),0,dp(8));page.addView(downloads);
   addSwitch(page,"Allow screenshots and Circle to Search","Prevents TikTok windows from applying Android FLAG_SECURE, allowing screenshots and screen capture. Restart TikTok after changing this setting.","hush_download_allow_screen_capture");
   addFolderControls(page);
   addSwitch(page,"Prefer watermark-free download URL","Redirects TikTok video saves to its own clean-download address when TikTok 48.0.4 exposes it. This does not guarantee creator-restricted downloads or remove a watermark already embedded in the media.","hush_download_no_watermark");
   addSwitch(page,"Save original photo posts","Intercepts TikTok's photo-save job when its runtime signature is detected and downloads the selected still images, preferring TikTok's no-watermark image URLs. Live-photo/video selections remain native.","hush_download_original_photos");
+  addSwitch(page,"Save stories by long-press","Adds a long-press save action to the story play-area view and downloads a video rendition to DCIM/TikTok. This initial runtime port supports video stories; photo stories and picker/share-sheet saving are not included.","hush_download_save_story");
   addSwitch(page,"Allow Duet and Stitch","Relaxes creator friends-only restrictions on Duet and Stitch. Commercial restrictions, private posts and other independent TikTok restrictions remain in force.","hush_download_allow_duet_stitch");
   addSwitch(page,"Allow Add to Story","Relaxes the creator's content-reuse permission for Add to Story. TikTok may still reject private, expired or otherwise ineligible posts.","hush_download_allow_add_to_story");
   addDownloadOptions(page);
