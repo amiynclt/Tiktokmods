@@ -151,6 +151,29 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     }
 
     /**
+     * Shared hook registration used by both DexKit fingerprint discovery and the
+     * class-loader fallback. The descriptor set prevents double-hooking the same method.
+     */
+    static void hookPhotoSaveMethod(final Method method) {
+        final String key = method.toGenericString();
+        if (!PHOTO_JOB_HOOKS.add(key)) return;
+        try {
+            XposedBridge.hookMethod(method, new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam call) {
+                    boolean live = Boolean.TRUE.equals(call.args[7]);
+                    if (HushPhotoDownload.startPhotoJob(call.args[4], call.args[5], live)) {
+                        call.setResult(null);
+                    }
+                }
+            });
+            XposedBridge.log("HushLSP Downloads: hooked TikTok photo-save job " + key);
+        } catch (Throwable hookError) {
+            PHOTO_JOB_HOOKS.remove(key);
+            XposedBridge.log("HushLSP Downloads: photo-save hook failed: " + hookError);
+        }
+    }
+
+    /**
      * Discover TikTok's photo-save job as its obfuscated class is loaded. The signature is the
      * stable upstream fingerprint: static void (owner, String, String, Object, Aweme, Set,
      * Object, boolean, Function1, int). We do not guess an obfuscated class or method name.
@@ -178,22 +201,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                                     || !Set.class.isAssignableFrom(p[5]) || p[7] != boolean.class
                                     || !"kotlin.jvm.functions.Function1".equals(p[8].getName())
                                     || p[9] != int.class || p[3].isPrimitive() || p[6].isPrimitive()) continue;
-                            final String key = method.toGenericString();
-                            if (!PHOTO_JOB_HOOKS.add(key)) continue;
-                            try {
-                                XposedBridge.hookMethod(method, new XC_MethodHook() {
-                                    @Override protected void beforeHookedMethod(MethodHookParam call) {
-                                        boolean live = Boolean.TRUE.equals(call.args[7]);
-                                        if (HushPhotoDownload.startPhotoJob(call.args[4], call.args[5], live)) {
-                                            call.setResult(null);
-                                        }
-                                    }
-                                });
-                                XposedBridge.log("HushLSP Downloads: hooked TikTok photo-save job " + key);
-                            } catch (Throwable hookError) {
-                                PHOTO_JOB_HOOKS.remove(key);
-                                XposedBridge.log("HushLSP Downloads: photo-save hook failed: " + hookError);
-                            }
+                            hookPhotoSaveMethod(method);
                         }
                     } catch (Throwable inspectError) {
                         XposedBridge.log("HushLSP Downloads: could not inspect loaded class " + name + ": " + inspectError);
@@ -223,6 +231,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                         Context module = app.createPackageContext("io.hushlsp",
                                 Context.CONTEXT_IGNORE_SECURITY);
                         HushPhotoDownload.init(app);
+                        // DexKit performs fingerprint-based discovery against TikTok's installed APK.
+                        HushDexKit.discover(app.getApplicationInfo().sourceDir, lpparam.classLoader);
                         HushRuntimeDex.load(module, lpparam.classLoader, lpparam);
                     } catch (Throwable t) {
                         XposedBridge.log("HushLSP RuntimeDEX: module context unavailable: " + t);
