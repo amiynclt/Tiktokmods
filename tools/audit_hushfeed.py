@@ -21,6 +21,7 @@ ported = {
     "Location access governor": "PARTIAL PORT — DEVICE TEST REQUIRED",
     "Device privacy guard": "PARTIAL PORT — clipboard and Google AdvertisingIdClient hooks; VPN/root subfeatures not ported",
     "Allow screenshots and Circle to Search": "CODE PORTED — runtime Window FLAG_SECURE guard; device test required",
+    "Custom download folder": "PARTIAL PORT — Android 10+ MediaStore RELATIVE_PATH routing; requires TikTok to save through MediaStore",
 }
 lines = [
     "# HushFeed implementation audit",
@@ -38,7 +39,7 @@ for patch in sorted(patches, key=lambda p: (str(p.get("category", "")), str(p.ge
     name = str(patch.get("name", "Unnamed")).replace("|", "\\|").replace("\n", " ")
     category = str(patch.get("category", "Uncategorized")).replace("|", "\\|")
     status = ported.get(str(patch.get("name", "")), "NOT PORTED")
-    evidence = "HushFeedRuntimeHooks.java" if status.startswith("CODE PORTED") or status.startswith("PARTIAL PORT") else "—"
+    evidence = "HushFeedRuntimeHooks.java + HushFeedCatalogActivity.java" if status.startswith("CODE PORTED") or status.startswith("PARTIAL PORT") else "—"
     lines.append(f"| {name} | {category} | {status} | {evidence} |")
 
 lines += [
