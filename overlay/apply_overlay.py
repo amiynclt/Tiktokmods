@@ -21,7 +21,7 @@ if "org.luckypray:dexkit" not in gradle_text:
         raise SystemExit("No dependencies block found in app/build.gradle.kts")
     gradle_text=gradle_text.replace(
         "dependencies {",
-        'dependencies {\n    implementation("org.luckypray:dexkit:2.3.0")\n    implementation("com.google.flatbuffers:flatbuffers-java:23.5.26")',
+        'dependencies {\n    implementation("org.luckypray:dexkit:2.3.0")\n    implementation("com.google.flatbuffers:flatbuffers-java:23.5.26")\n',
         1
     )
     gradle_file.write_text(gradle_text)
