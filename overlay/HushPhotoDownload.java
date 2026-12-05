@@ -83,7 +83,7 @@ public final class HushPhotoDownload {
             final List<Integer> positions = new ArrayList<>(chosen);
             final String prefix = prefString("hush_download_photo_prefix", "");
             final String template = prefString("hush_download_photo_filename_template",
-                    "{creator}_{date}_{video_id}_{index}");
+                    "{creator}_{video_id}_{index}");
             QUEUE.execute(() -> {
                 boolean anySaved = false;
                 for (int i = 0; i < work.size(); i++) {
@@ -264,10 +264,12 @@ public final class HushPhotoDownload {
         Uri row = app.getContentResolver().insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
         if (row == null) throw new IllegalStateException("MediaStore refused details JSON row");
         boolean complete = false;
-        try (OutputStream out = app.getContentResolver().openOutputStream(row, "w")) {
-            if (out == null) throw new java.io.IOException("JSON output stream unavailable");
-            out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            out.flush();
+        try {
+            try (OutputStream out = app.getContentResolver().openOutputStream(row, "w")) {
+                if (out == null) throw new java.io.IOException("JSON output stream unavailable");
+                out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.flush();
+            }
             ContentValues publish = new ContentValues();
             publish.put(MediaStore.MediaColumns.IS_PENDING, 0);
             app.getContentResolver().update(row, publish, null, null);
