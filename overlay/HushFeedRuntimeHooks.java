@@ -109,6 +109,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         try {
             XposedBridge.hookAllMethods(Activity.class, "registerScreenCaptureCallback", new XC_MethodHook() {
                 @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    HushHookStatus.report("screen_capture", "INVOKED", "Activity screen-capture callback registration API was called");
                     if (enabled(KEY_ALLOW_SCREEN_CAPTURE)) param.setResult(null);
                 }
             });
@@ -277,7 +278,9 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     }
                 }
             });
+            HushHookStatus.report("privacy_discovery", "ARMED", "Watching TikTok class loading for named privacy reporter APIs");
         } catch (Throwable error) {
+            HushHookStatus.report("privacy_discovery", "FAILED", String.valueOf(error));
             XposedBridge.log("HushLSP Privacy: reporter discovery unavailable: " + error);
         }
     }
@@ -323,7 +326,9 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     }
                 }
             });
+            HushHookStatus.report("story_discovery", "ARMED", "Watching TikTok class loading for StoryImmersivePlayAreaComponent");
         } catch (Throwable error) {
+            HushHookStatus.report("story_discovery", "FAILED", String.valueOf(error));
             XposedBridge.log("HushLSP Downloads: story discovery unavailable: " + error);
         }
     }
