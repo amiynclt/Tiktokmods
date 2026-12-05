@@ -50,7 +50,7 @@ public class HushFeedCatalogActivity extends Activity {
   Spinner quality=new Spinner(this);quality.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,qualities));
   String current=prefs().getString("hush_download_video_quality","auto");quality.setSelection(indexOf(qualityValues,current));card.addView(quality);
   TextView c=txt("Preferred codec",13,Color.WHITE,true);c.setPadding(0,dp(10),0,0);card.addView(c);
-  String[] codecs={"Automatic (H.264 first)","H.264 only","HEVC first"};String[] codecValues={"auto","h264","hevc"};
+  String[] codecs={"Automatic (TikTok default)","H.264 only","HEVC first"};String[] codecValues={"auto","h264","hevc"};
   Spinner codec=new Spinner(this);codec.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,codecs));
   codec.setSelection(indexOf(codecValues,prefs().getString("hush_download_video_codec","auto")));card.addView(codec);
   TextView prefixLabel=txt("Video filename prefix",13,Color.WHITE,true);prefixLabel.setPadding(0,dp(10),0,0);card.addView(prefixLabel);
@@ -59,7 +59,7 @@ public class HushFeedCatalogActivity extends Activity {
   EditText photoPrefix=new EditText(this);photoPrefix.setSingleLine(true);photoPrefix.setTextColor(Color.WHITE);photoPrefix.setHintTextColor(MUTED);photoPrefix.setHint("Optional, e.g. TikTok_");photoPrefix.setText(prefs().getString("hush_download_photo_prefix",""));card.addView(photoPrefix);
   Switch videoDate=new Switch(this);videoDate.setText("Add date to video filenames");videoDate.setTextColor(Color.WHITE);videoDate.setChecked(prefs().getBoolean("hush_download_video_date",false));card.addView(videoDate);
   Switch photoDate=new Switch(this);photoDate.setText("Add date to photo filenames");photoDate.setTextColor(Color.WHITE);photoDate.setChecked(prefs().getBoolean("hush_download_photo_date",false));card.addView(photoDate);
-  TextView note=txt("Quality selection uses TikTok's listed playable renditions. DASH videos are left on TikTok's native route to avoid losing their separate audio track. HEVC may not play on every device.",11,MUTED,false);note.setPadding(0,dp(8),0,0);card.addView(note);
+  TextView note=txt("Quality selection uses TikTok's listed playable renditions. Codec preference applies when a specific quality is selected; Automatic leaves rendition choice to TikTok. DASH videos stay on TikTok's native route to preserve separate audio. HEVC may not play on every device.",11,MUTED,false);note.setPadding(0,dp(8),0,0);card.addView(note);
   Button save=new Button(this);save.setText("Save download options");save.setOnClickListener(v->{
    String vp=videoPrefix.getText().toString().trim(),pp=photoPrefix.getText().toString().trim();
    if(vp.length()>32||pp.length()>32){Toast.makeText(this,"Filename prefixes must be 32 characters or fewer.",Toast.LENGTH_LONG).show();return;}
