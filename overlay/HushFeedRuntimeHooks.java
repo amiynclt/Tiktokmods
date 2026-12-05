@@ -41,6 +41,10 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final String KEY_BLOCK_AD_ID = "hush_privacy_block_ad_id";
     private static final String KEY_ALLOW_SCREEN_CAPTURE = "hush_download_allow_screen_capture";
     private static final String KEY_DOWNLOAD_NO_WATERMARK = "hush_download_no_watermark";
+    private static final String KEY_VIDEO_QUALITY = "hush_download_video_quality";
+    private static final String KEY_VIDEO_CODEC = "hush_download_video_codec";
+    private static final String KEY_VIDEO_PREFIX = "hush_download_video_prefix";
+    private static final String KEY_PHOTO_PREFIX = "hush_download_photo_prefix";
     private static final String KEY_VIDEO_PATH = "hush_download_video_path";
     private static final String KEY_PHOTO_PATH = "hush_download_photo_path";
     private static final int FLAG_SECURE = 0x00002000;
@@ -71,6 +75,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookApplicationAttach(lpparam);
         hookNoWatermarkDownload(lpparam);
         hookMediaStoreDestination();
+        hookDownloadQuality(lpparam);
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
@@ -130,6 +135,117 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     }
 
 
+
+    /**
+     * Select a real TikTok video rendition for the native save path. DASH videos are left to
+     * TikTok because selecting only the video track could silently drop audio.
+     */
+    private static void hookDownloadQuality(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedHelpers.findAndHookMethod("com.ss.android.ugc.aweme.feed.model.Video",
+                    lpparam.classLoader, "getDownloadAddr", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    String mode = preferenceString(KEY_VIDEO_QUALITY, "auto");
+                    if ("auto".equals(mode)) return;
+                    try {
+                        Object video = param.thisObject;
+                        if (Boolean.TRUE.equals(XposedHelpers.callMethod(video, "hasDashBitrate"))) return;
+                        Object gears = readField(video, "bitRateList");
+                        if (!(gears instanceof List)) gears = readField(video, "bitRate");
+                        if (!(gears instanceof List)) return;
+                        String codecMode = preferenceString(KEY_VIDEO_CODEC, "auto");
+                        Object best = null;
+                        int bestHeight = 0;
+                        long bestRate = 0;
+                        int target = qualityTarget(mode);
+                        boolean lowest = "lowest".equals(mode);
+                        for (Object gear : (List<?>) gears) {
+                            Object addr = property(gear, "getPlayAddr", "playAddr");
+                            if (!hasHttpUrl(addr)) continue;
+                            int codec = number(property(gear, "isBytevc1", "isBytevc1"));
+                            if ("h264".equals(codecMode) && codec != 0) continue;
+                            if ("hevc".equals(codecMode) && codec != 1) continue;
+                            String name = string(property(gear, "getGearName", "gearName"));
+                            int height = parseHeight(name, addr);
+                            if (target > 0 && height <= 0) continue;
+                            long rate = longNumber(property(gear, "getBitRate", "bitRate"));
+                            if (best == null || betterQuality(height, rate, bestHeight, bestRate, target, lowest)) {
+                                best = addr; bestHeight = height; bestRate = rate;
+                            }
+                        }
+                        if (best != null) param.setResult(best);
+                    } catch (Throwable t) {
+                        XposedBridge.log("HushLSP Downloads: quality selection fell back to TikTok: " + t);
+                    }
+                }
+            });
+            XposedBridge.log("HushLSP Downloads: quality/codec selector hook installed");
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP Downloads: quality selector unavailable: " + t);
+        }
+    }
+
+    private static int qualityTarget(String mode) {
+        try {
+            if ("highest".equals(mode) || "lowest".equals(mode)) return 0;
+            return Integer.parseInt(mode);
+        } catch (Throwable ignored) { return -1; }
+    }
+
+    private static boolean betterQuality(int h, long rate, int oldH, long oldRate, int target, boolean lowest) {
+        if (target > 0) {
+            boolean under = h <= target, oldUnder = oldH <= target;
+            if (under != oldUnder) return under;
+            if (h != oldH) return under ? h > oldH : h < oldH;
+        }
+        if (h != oldH) return lowest ? h < oldH : h > oldH;
+        return lowest ? rate < oldRate : rate > oldRate;
+    }
+
+    private static Object readField(Object object, String name) {
+        if (object == null) return null;
+        for (Class<?> c = object.getClass(); c != null; c = c.getSuperclass()) {
+            try { java.lang.reflect.Field f = c.getDeclaredField(name); f.setAccessible(true); return f.get(object); }
+            catch (Throwable ignored) {}
+        }
+        return null;
+    }
+
+    private static Object property(Object object, String getter, String field) {
+        if (object == null) return null;
+        try { return XposedHelpers.callMethod(object, getter); } catch (Throwable ignored) {}
+        return readField(object, field);
+    }
+
+    private static int number(Object value) {
+        return value instanceof Number ? ((Number) value).intValue() : 0;
+    }
+
+    private static long longNumber(Object value) {
+        return value instanceof Number ? ((Number) value).longValue() : 0L;
+    }
+
+    private static String string(Object value) { return value instanceof String ? (String) value : null; }
+
+    private static boolean hasHttpUrl(Object model) {
+        Object urls = property(model, "getUrlList", "urlList");
+        if (!(urls instanceof List)) return false;
+        for (Object url : (List<?>) urls) {
+            if (url instanceof String && (((String) url).startsWith("https://") || ((String) url).startsWith("http://"))) return true;
+        }
+        return false;
+    }
+
+    private static int parseHeight(String name, Object address) {
+        if (name != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![0-9])(2160|1440|1080|960|720|640|576|540|480|432|360|288|240)(?![0-9])").matcher(name);
+            if (m.find()) return Integer.parseInt(m.group(1));
+        }
+        int w = number(property(address, "getWidth", "width"));
+        int h = number(property(address, "getHeight", "height"));
+        return w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h);
+    }
+
     /** Route TikTok's MediaStore saves to user-selected folders on Android 10+. */
     private static void hookMediaStoreDestination() {
         if (Build.VERSION.SDK_INT < 29) return;
@@ -153,6 +269,14 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     android.content.ContentValues values =
                             new android.content.ContentValues((android.content.ContentValues) param.args[1]);
                     values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, safe);
+                    String prefix = preferenceString(path.contains("/video/") ? KEY_VIDEO_PREFIX : KEY_PHOTO_PREFIX, "");
+                    if (!prefix.isEmpty()) {
+                        String current = values.getAsString(android.provider.MediaStore.MediaColumns.DISPLAY_NAME);
+                        String clean = safeFilenamePrefix(prefix);
+                        if (current != null && !clean.isEmpty() && !current.startsWith(clean)) {
+                            values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, clean + current);
+                        }
+                    }
                     param.args[1] = values;
                 }
             });
@@ -160,6 +284,12 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         } catch (Throwable t) {
             XposedBridge.log("HushLSP Downloads: MediaStore destination hook unavailable: " + t);
         }
+    }
+
+    private static String safeFilenamePrefix(String input) {
+        String value = input.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        if (value.length() > 32) value = value.substring(0, 32);
+        return value;
     }
 
     private static String preferenceString(String key, String fallback) {
