@@ -130,4 +130,78 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
             XposedBridge.log("HushLSP: shortcut cleanup hook unavailable: " + t);
         }
     }
+
+    private static final String[] CONTACT_COLUMNS = {
+        "_id", "_count", "lookup", "display_name", "display_name_alt", "phonetic_name",
+        "photo_id", "photo_uri", "photo_thumb_uri", "in_visible_group", "has_phone_number",
+        "contact_last_updated_timestamp", "times_contacted", "last_time_contacted", "starred",
+        "contact_id", "raw_contact_id", "account_name", "account_type", "mimetype",
+        "is_primary", "is_super_primary", "data1", "data2", "data3", "data4", "data5",
+        "data6", "data7", "data8", "data9", "data10", "data11", "data12", "data13",
+        "data14", "data15", "number", "type", "label", "normalized_number", "data_id",
+        "title", "notes", "_display_name", "_size"
+    };
+
+    private static void hookContactQueries() {
+        try {
+            XposedBridge.hookAllMethods(android.content.ContentResolver.class, "query", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!enabled(KEY_BLOCK_CONTACTS) || param.args.length < 2 || !(param.args[0] instanceof Uri)) return;
+                    Uri uri = (Uri) param.args[0];
+                    if (!ContactsContract.AUTHORITY.equals(uri.getAuthority())) return;
+                    String[] projection = param.args[1] instanceof String[] ? (String[]) param.args[1] : CONTACT_COLUMNS;
+                    param.setResult(new MatrixCursor(projection.clone()));
+                }
+            });
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP: contact query hook unavailable: " + t);
+        }
+    }
+
+    private static void hookInstalledAppQueries() {
+        try {
+            Class<?> pmClass = XposedHelpers.findClassIfExists("android.app.ApplicationPackageManager", null);
+            if (pmClass == null) pmClass = PackageManager.class;
+            for (String method : new String[]{"getInstalledPackages", "getInstalledApplications"}) {
+                XposedBridge.hookAllMethods(pmClass, method, new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam param) {
+                        if (enabled(KEY_BLOCK_APPS)) param.setResult(Collections.emptyList());
+                    }
+                });
+            }
+            XposedBridge.hookAllMethods(pmClass, "queryIntentActivities", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!enabled(KEY_BLOCK_APPS) || param.args.length == 0 || !(param.args[0] instanceof Intent)) return;
+                    Intent intent = (Intent) param.args[0];
+                    if (Intent.ACTION_MAIN.equals(intent.getAction())
+                            && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+                            && intent.getPackage() == null && intent.getComponent() == null) {
+                        param.setResult(Collections.emptyList());
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP: installed-app query hooks unavailable: " + t);
+        }
+    }
+
+    private static void hookLocationAccess() {
+        try {
+            XposedBridge.hookAllMethods(LocationManager.class, "getLastKnownLocation", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (enabled(KEY_BLOCK_LOCATION)) param.setResult(null);
+                }
+            });
+            for (String method : new String[]{"requestSingleUpdate", "requestLocationUpdates"}) {
+                XposedBridge.hookAllMethods(LocationManager.class, method, new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam param) {
+                        if (enabled(KEY_BLOCK_LOCATION)) param.setResult(null);
+                    }
+                });
+            }
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP: location hooks unavailable: " + t);
+        }
+    }
+
 }
