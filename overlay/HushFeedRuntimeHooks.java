@@ -16,7 +16,9 @@ import android.os.Build;
 
 import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
@@ -51,6 +53,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final String KEY_PHOTO_PATH = "hush_download_photo_path";
     private static final int FLAG_SECURE = 0x00002000;
     private static volatile boolean shortcutCleanupDone;
+    private static volatile ClassLoader targetLoader;
+    private static final Set<String> PHOTO_JOB_HOOKS = Collections.synchronizedSet(new HashSet<String>());
 
     private static boolean enabled(String key) {
         try {
@@ -74,12 +78,68 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookClipboardAccess();
         hookAdvertisingId();
         hookAllowScreenCapture();
+        targetLoader = lpparam.classLoader;
+        hookPhotoSaveJobDiscovery(lpparam);
         hookApplicationAttach(lpparam);
         hookNoWatermarkDownload(lpparam);
         hookMediaStoreDestination();
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
+
+    /**
+     * Discover TikTok's photo-save job as its obfuscated class is loaded. The signature is the
+     * stable upstream fingerprint: static void (owner, String, String, Object, Aweme, Set,
+     * Object, boolean, Function1, int). We do not guess an obfuscated class or method name.
+     */
+    private static void hookPhotoSaveJobDiscovery(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedBridge.hookAllMethods(ClassLoader.class, "loadClass", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    Object result = param.getResult();
+                    if (!(result instanceof Class)) return;
+                    Class<?> type = (Class<?>) result;
+                    if (type.getClassLoader() != lpparam.classLoader) return;
+                    String name = type.getName();
+                    if (!(name.startsWith("X.") || name.startsWith("com.ss.")
+                            || name.startsWith("com.bytedance."))) return;
+                    try {
+                        for (Method method : type.getDeclaredMethods()) {
+                            Class<?>[] p = method.getParameterTypes();
+                            if (!java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                                    || method.getReturnType() != void.class || p.length != 10
+                                    || p[0] != type || p[1] != String.class || p[2] != String.class
+                                    || !"com.ss.android.ugc.aweme.feed.model.Aweme".equals(p[4].getName())
+                                    || !Set.class.isAssignableFrom(p[5]) || p[7] != boolean.class
+                                    || !"kotlin.jvm.functions.Function1".equals(p[8].getName())
+                                    || p[9] != int.class || p[3].isPrimitive() || p[6].isPrimitive()) continue;
+                            final String key = method.toGenericString();
+                            if (!PHOTO_JOB_HOOKS.add(key)) continue;
+                            try {
+                                XposedBridge.hookMethod(method, new XC_MethodHook() {
+                                    @Override protected void beforeHookedMethod(MethodHookParam call) {
+                                        boolean live = Boolean.TRUE.equals(call.args[7]);
+                                        if (HushPhotoDownload.startPhotoJob(call.args[4], call.args[5], live)) {
+                                            call.setResult(null);
+                                        }
+                                    }
+                                });
+                                XposedBridge.log("HushLSP Downloads: hooked TikTok photo-save job " + key);
+                            } catch (Throwable hookError) {
+                                PHOTO_JOB_HOOKS.remove(key);
+                                XposedBridge.log("HushLSP Downloads: photo-save hook failed: " + hookError);
+                            }
+                        }
+                    } catch (Throwable inspectError) {
+                        XposedBridge.log("HushLSP Downloads: could not inspect loaded class " + name + ": " + inspectError);
+                    }
+                }
+            });
+            XposedBridge.log("HushLSP Downloads: photo-save job discovery armed");
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP Downloads: photo-save discovery unavailable: " + t);
+        }
+    }
 
     /**
      * Application.attach is the first reliable point at which TikTok has a Context.
@@ -95,6 +155,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     try {
                         Context module = app.createPackageContext("io.hushlsp",
                                 Context.CONTEXT_IGNORE_SECURITY);
+                        HushPhotoDownload.init(app);
                         HushRuntimeDex.load(module, lpparam.classLoader, lpparam);
                     } catch (Throwable t) {
                         XposedBridge.log("HushLSP RuntimeDEX: module context unavailable: " + t);
