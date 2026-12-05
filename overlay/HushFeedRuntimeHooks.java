@@ -3,6 +3,12 @@ package io.hushlsp;
 import android.app.Activity;
 import android.content.Context;
 import android.content.pm.ShortcutManager;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.MatrixCursor;
+import android.net.Uri;
+import android.provider.ContactsContract;
+import android.location.LocationManager;
 import android.os.Build;
 
 import java.lang.reflect.Method;
@@ -25,6 +31,9 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final String PREF_FILE = "io.hushlsp_preferences";
     private static final String KEY_NO_TRANSITIONS = "hush_interface_no_transitions";
     private static final String KEY_HIDE_SHORTCUTS = "hush_interface_hide_shortcuts";
+    private static final String KEY_BLOCK_CONTACTS = "hush_privacy_block_contacts";
+    private static final String KEY_BLOCK_APPS = "hush_privacy_block_installed_apps";
+    private static final String KEY_BLOCK_LOCATION = "hush_privacy_block_location";
     private static volatile boolean shortcutCleanupDone;
 
     private static boolean enabled(String key) {
@@ -43,7 +52,10 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookTransitions();
         hookShortcutPublishing();
         hookShortcutCleanup();
-        XposedBridge.log("HushLSP: HushFeed Interface runtime hooks loaded");
+        hookContactQueries();
+        hookInstalledAppQueries();
+        hookLocationAccess();
+        XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
     private static void hookTransitions() {
