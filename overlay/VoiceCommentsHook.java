@@ -130,7 +130,7 @@ public final class VoiceCommentsHook implements IXposedHookLoadPackage {
                 for (com.android.tools.smali.dexlib2.iface.Method lm : lambda.getMethods()) {
                     if (!"<init>".equals(lm.getName()) && lm.getParameterTypes().isEmpty()
                             && lm.getImplementation() != null && hasString(lm.getImplementation(), KEY)) {
-                        candidates.add(lambda.getType());
+                        candidates.add(owner.getType());
                         break;
                     }
                 }
