@@ -77,10 +77,10 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookInstalledAppQueries();
         hookLocationAccess();
         hookClipboardAccess();
+        targetLoader = lpparam.classLoader;
         hookAdvertisingId();
         hookAllowScreenCapture();
         hookDuetAndStitch();
-        targetLoader = lpparam.classLoader;
         hookPhotoSaveJobDiscovery(lpparam);
         hookApplicationAttach(lpparam);
         hookNoWatermarkDownload(lpparam);
