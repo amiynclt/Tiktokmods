@@ -13,6 +13,10 @@ patches = catalog.get("patches")
 if not isinstance(patches, list) or not patches:
     raise SystemExit("Upstream catalog is empty or has an unexpected schema")
 
+ported = {
+    "Turn off screen transitions": "CODE PORTED — DEVICE TEST REQUIRED",
+    "Hide the launcher shortcuts": "CODE PORTED — DEVICE TEST REQUIRED",
+}
 lines = [
     "# HushFeed implementation audit",
     "",
@@ -20,20 +24,17 @@ lines = [
     f"Catalog entries: **{len(patches)}**",
     "",
     "> This is a source inventory, not a claim that these features work in HushLSP.",
-    "> Every entry starts as NOT PORTED. Only a reviewed implementation and test may",
-    "> change its status.",
+    "> Code-ported entries still require on-device acceptance testing.",
     "",
     "| Upstream feature | Category | Status | Implementation evidence |",
     "|---|---|---|---|",
 ]
-ported = {
-    "Turn off screen transitions": "CODE PORTED — DEVICE TEST REQUIRED",
-    "Hide the launcher shortcuts": "CODE PORTED — DEVICE TEST REQUIRED",
-}
 for patch in sorted(patches, key=lambda p: (str(p.get("category", "")), str(p.get("name", "")))):
     name = str(patch.get("name", "Unnamed")).replace("|", "\\|").replace("\n", " ")
     category = str(patch.get("category", "Uncategorized")).replace("|", "\\|")
-    status = ported.get(str(patch.get("name", "")), "NOT PORTED")\n    evidence = "HushFeedRuntimeHooks.java" if status.startswith("CODE PORTED") else "—"\n    lines.append(f"| {name} | {category} | {status} | {evidence} |")
+    status = ported.get(str(patch.get("name", "")), "NOT PORTED")
+    evidence = "HushFeedRuntimeHooks.java" if status.startswith("CODE PORTED") else "—"
+    lines.append(f"| {name} | {category} | {status} | {evidence} |")
 
 lines += [
     "",
