@@ -47,7 +47,7 @@ if not any(a.get("{http://schemas.android.com/apk/res/android}name")==name for a
     a=ET.SubElement(application,"activity")
     a.set("{http://schemas.android.com/apk/res/android}name",name)
     a.set("{http://schemas.android.com/apk/res/android}exported","false")
-    a.set("{http://schemas.android.com/apk/res/android}label","HushFeed feature reference")
+    a.set("{http://schemas.android.com/apk/res/android}label","HushLSP runtime controls")
 tree.write(manifest,encoding="utf-8",xml_declaration=True)
 
 for entry in (app/"src/main").rglob("xposed_init"):
