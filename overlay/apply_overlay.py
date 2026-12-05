@@ -7,6 +7,11 @@ java=app/"src/main/java/io/hushlsp"; java.mkdir(parents=True,exist_ok=True)
 for name in ("HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushPhotoDownload.java","HushStoryDownload.java","HushRuntimeDex.java","HushDexKit.java"):
     shutil.copy2(Path("overlay")/name,java/name)
 
+# Remove the stale generated upstream catalogue from the extracted project.
+stale_catalog = java/"HushFeedCatalog.java"
+if stale_catalog.exists():
+    stale_catalog.unlink()
+
 # Add DexKit and the compile-time libraries required by its Java API signatures.
 gradle_file=app/"build.gradle.kts"
 if not gradle_file.exists():
