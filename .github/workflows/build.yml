@@ -37,6 +37,9 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Using project at $PROJECT_DIR"
 
+      - name: Apply HushFeed feature library UI
+        run: python3 overlay/apply_overlay.py
+
       - name: Generate feature catalogue
         working-directory: ${{ env.PROJECT_DIR }}
         run: python3 tools/gen_catalog.py
