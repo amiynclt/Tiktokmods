@@ -78,4 +78,30 @@ for entry in (app/"src/main").rglob("xposed_init"):
     if "io.hushlsp.HushFeedRuntimeHooks" not in lines:
         lines.append("io.hushlsp.HushFeedRuntimeHooks")
     entry.write_text("\n".join(lines)+"\n")
-print("Applied HushFeed Interface runtime ports and reference UI.")
+# Replace the legacy 147-toggle settings screen with the real HushLSP runtime-controls screen.
+# The old SettingsActivity was the launcher and continued to expose Catalog.java's generic
+# feature catalogue even after the separate reference activity had been cleaned up.
+settings_activity = java/"SettingsActivity.java"
+settings_activity.write_text("""package io.hushlsp;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+
+/** Launcher bridge: show only the curated runtime controls, never the legacy 147-item catalogue. */
+public final class SettingsActivity extends Activity {
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        startActivity(new Intent(this, HushFeedCatalogActivity.class));
+        finish();
+    }
+}
+""")
+
+# Remove the old generated feature catalogue from the extracted app source as well.
+for obsolete in ("Catalog.java",):
+    candidate = java/obsolete
+    if candidate.exists():
+        candidate.unlink()
+
+print("Applied HushLSP runtime-only settings UI; legacy 147-item catalogue disabled.")
