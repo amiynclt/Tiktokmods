@@ -43,8 +43,8 @@ that a hook resolves or that behavior works in TikTok.
   a verified HushLSP feature.
 - Interface: Turn off screen transitions and Hide the launcher shortcuts have LSPosed runtime code and controls; device acceptance is still required.
 - Privacy: Block contact list access and Block installed app scanning have LSPosed runtime code and controls; device acceptance is still required.
-- Privacy: Location access governor currently blocks Android LocationManager access only. HushFeed also redirects TikTok's network location API, which is not yet ported; this entry is PARTIAL.
-- All other entries remain NOT PORTED. A successful APK build is not proof of runtime behavior.
+- Privacy: Device privacy guard now has runtime controls for clipboard reads and Google AdvertisingIdClient.Info; VPN hiding, root hiding and other device-identity paths are not ported.\n- Privacy: Location access governor currently blocks Android LocationManager access only. HushFeed also redirects TikTok's network location API, which is not yet ported; this entry is PARTIAL.
+- All other entries remain NOT PORTED unless explicitly listed above. A successful APK build is not proof of runtime behavior.
 - The existing HushLSP project bundle still contains legacy module code; it is not
   proof that HushFeed behavior has been ported.
 
