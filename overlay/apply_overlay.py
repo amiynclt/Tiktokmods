@@ -46,5 +46,5 @@ for entry in (app/"src/main").rglob("xposed_init"):
     lines=entry.read_text().splitlines() if entry.exists() else []
     if "io.hushlsp.HushFeedRuntimeHooks" not in lines:
         lines.append("io.hushlsp.HushFeedRuntimeHooks")
-    entry.write_text("\\n".join(lines)+"\\n")
+    entry.write_text("\n".join(lines)+"\n")
 print("Applied HushFeed Interface runtime ports and reference UI.")
