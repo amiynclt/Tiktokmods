@@ -25,7 +25,7 @@ The current upstream catalog contains five entries:
 | download_video_quality | auto | Partial: rendition selection hook; device behavior unverified |
 | download_video_codec | auto | Partial: H.264/HEVC preference; device behavior unverified |
 | download_ask_quality | false | Not ported |
-| download_original_photos | false | Not ported |
+| download_original_photos | false | Partial: runtime photo-save interception and original URL download; format conversion, full retry semantics and device verification remain |
 | keep_photos_as_sent | false | Not ported |
 | download_photos_as_video | false | Not ported |
 | photo_video_seconds | 3 | Not ported |
