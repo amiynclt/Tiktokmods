@@ -16,6 +16,9 @@ if not isinstance(patches, list) or not patches:
 ported = {
     "Turn off screen transitions": "CODE PORTED — DEVICE TEST REQUIRED",
     "Hide the launcher shortcuts": "CODE PORTED — DEVICE TEST REQUIRED",
+    "Block contact list access": "CODE PORTED — DEVICE TEST REQUIRED",
+    "Block installed app scanning": "CODE PORTED — DEVICE TEST REQUIRED",
+    "Location access governor": "CODE PORTED — DEVICE TEST REQUIRED",
 }
 lines = [
     "# HushFeed implementation audit",
