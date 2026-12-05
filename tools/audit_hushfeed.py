@@ -20,6 +20,7 @@ ported = {
     "Block installed app scanning": "CODE PORTED — DEVICE TEST REQUIRED",
     "Location access governor": "PARTIAL PORT — DEVICE TEST REQUIRED",
     "Device privacy guard": "PARTIAL PORT — clipboard and Google AdvertisingIdClient hooks; VPN/root subfeatures not ported",
+    "Allow screenshots and Circle to Search": "CODE PORTED — runtime Window FLAG_SECURE guard; device test required",
 }
 lines = [
     "# HushFeed implementation audit",
