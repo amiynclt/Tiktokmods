@@ -41,6 +41,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final String KEY_BLOCK_AD_ID = "hush_privacy_block_ad_id";
     private static final String KEY_ALLOW_SCREEN_CAPTURE = "hush_download_allow_screen_capture";
     private static final String KEY_DOWNLOAD_NO_WATERMARK = "hush_download_no_watermark";
+    private static final String KEY_VIDEO_PATH = "hush_download_video_path";
+    private static final String KEY_PHOTO_PATH = "hush_download_photo_path";
     private static final int FLAG_SECURE = 0x00002000;
     private static volatile boolean shortcutCleanupDone;
 
@@ -68,6 +70,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookAllowScreenCapture();
         hookApplicationAttach(lpparam);
         hookNoWatermarkDownload(lpparam);
+        hookMediaStoreDestination();
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
@@ -124,6 +127,59 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         } catch (Throwable t) {
             XposedBridge.log("HushLSP Downloads: clean-address hook unavailable on this build: " + t);
         }
+    }
+
+
+    /** Route TikTok's MediaStore saves to user-selected folders on Android 10+. */
+    private static void hookMediaStoreDestination() {
+        if (Build.VERSION.SDK_INT < 29) return;
+        try {
+            XposedBridge.hookAllMethods(android.content.ContentResolver.class, "insert", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args.length < 2 || !(param.args[0] instanceof Uri)
+                            || !(param.args[1] instanceof android.content.ContentValues)) return;
+                    Uri uri = (Uri) param.args[0];
+                    if (!"media".equals(uri.getAuthority())) return;
+                    String path = uri.getPath();
+                    if (path == null) return;
+                    String key;
+                    if (path.contains("/video/")) key = KEY_VIDEO_PATH;
+                    else if (path.contains("/images/")) key = KEY_PHOTO_PATH;
+                    else return;
+                    String selected = preferenceString(key, "");
+                    if (selected.isEmpty()) return;
+                    String safe = safeMediaFolder(selected);
+                    if (safe == null) return;
+                    android.content.ContentValues values =
+                            new android.content.ContentValues((android.content.ContentValues) param.args[1]);
+                    values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, safe);
+                    param.args[1] = values;
+                }
+            });
+            XposedBridge.log("HushLSP Downloads: MediaStore destination hook installed");
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP Downloads: MediaStore destination hook unavailable: " + t);
+        }
+    }
+
+    private static String preferenceString(String key, String fallback) {
+        try {
+            XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREF_FILE);
+            p.reload();
+            return p.getString(key, fallback);
+        } catch (Throwable ignored) { return fallback; }
+    }
+
+    /** Restrict destinations to safe relative folders under DCIM; reject traversal and absolute paths. */
+    private static String safeMediaFolder(String input) {
+        if (input == null) return null;
+        String value = input.trim().replace('\\\\', '/');
+        while (value.startsWith("/")) value = value.substring(1);
+        if (value.isEmpty() || value.startsWith("..") || value.contains("/../")
+                || value.equals("..") || value.contains("//")) return null;
+        if (!value.startsWith("DCIM/") && !value.equals("DCIM")) value = "DCIM/" + value;
+        if (value.length() > 180) return null;
+        return value.endsWith("/") ? value : value + "/";
     }
 
     private static void hookTransitions() {
