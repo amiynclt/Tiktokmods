@@ -37,6 +37,7 @@ public class HushFeedCatalogActivity extends Activity {
   addSwitch(page,"Allow screenshots and Circle to Search","Prevents TikTok windows from applying Android FLAG_SECURE, allowing screenshots and screen capture. Restart TikTok after changing this setting.","hush_download_allow_screen_capture");
   addFolderControls(page);
   addSwitch(page,"Prefer watermark-free download URL","Redirects TikTok video saves to its own clean-download address when TikTok 48.0.4 exposes it. This does not guarantee creator-restricted downloads or remove a watermark already embedded in the media.","hush_download_no_watermark");
+  addSwitch(page,"Save original photo posts","Intercepts TikTok's photo-save job when its runtime signature is detected and downloads the selected still images, preferring TikTok's no-watermark image URLs. Live-photo/video selections remain native.","hush_download_original_photos");
   addDownloadOptions(page);
  }
 
