@@ -27,6 +27,10 @@ public class HushFeedCatalogActivity extends Activity {
   TextView heading=txt("ACTIVE RUNTIME PORTS — INTERFACE",12,ACCENT,true);heading.setPadding(0,dp(18),0,dp(8));page.addView(heading);
   addSwitch(page,"Turn off screen transitions","Removes TikTok's screen-to-screen animations. In-feed swipes are not changed.","hush_interface_no_transitions");
   addSwitch(page,"Hide launcher shortcuts","Removes TikTok's dynamic long-press launcher shortcuts. Pinned shortcuts are not touched.","hush_interface_hide_shortcuts");
+  TextView privacy=txt("ACTIVE RUNTIME PORTS — PRIVACY",12,ACCENT,true);privacy.setPadding(0,dp(18),0,dp(8));page.addView(privacy);
+  addSwitch(page,"Block contact list access","Returns an empty contacts cursor to TikTok; other content providers continue normally.","hush_privacy_block_contacts");
+  addSwitch(page,"Block installed app scanning","Hides installed-app inventory and launcher enumeration. App launches and share intents are left alone.","hush_privacy_block_installed_apps");
+  addSwitch(page,"Location access governor","Blocks LocationManager reads and update registrations inside TikTok. Network-side location APIs are not covered by this runtime hook.","hush_privacy_block_location");
  }
  private void addSwitch(LinearLayout page,String title,String description,String key){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(bg(PANEL,14));
