@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.provider.ContactsContract;
 import android.location.LocationManager;
 import android.view.Window;
+import android.view.View;
 import android.view.WindowManager;
 import android.os.Build;
 
@@ -41,6 +42,9 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final String KEY_BLOCK_LOCATION = "hush_privacy_block_location";
     private static final String KEY_BLOCK_CLIPBOARD = "hush_privacy_block_clipboard";
     private static final String KEY_BLOCK_AD_ID = "hush_privacy_block_ad_id";
+    private static final String KEY_GHOST_STORY = "hush_privacy_ghost_story_views";
+    private static final String KEY_GHOST_PROFILE = "hush_privacy_ghost_profile_views";
+    private static final String KEY_GHOST_TYPING = "hush_privacy_ghost_typing";
     private static final String KEY_ALLOW_SCREEN_CAPTURE = "hush_download_allow_screen_capture";
     private static final String KEY_DOWNLOAD_NO_WATERMARK = "hush_download_no_watermark";
     private static final String KEY_VIDEO_QUALITY = "hush_download_video_quality";
@@ -78,6 +82,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookLocationAccess();
         hookClipboardAccess();
         targetLoader = lpparam.classLoader;
+        hookPrivacyReporterDiscovery(lpparam);
+        hookStoryDownloadDiscovery(lpparam);
         hookAdvertisingId();
         hookAllowScreenCapture();
         hookDisableScreenCaptureDetection();
@@ -216,6 +222,92 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         }
     }
 
+
+    /** Discover stable, named HushFeed privacy reporter APIs as TikTok loads them. */
+    private static void hookPrivacyReporterDiscovery(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedBridge.hookAllMethods(ClassLoader.class, "loadClass", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    Object result = param.getResult();
+                    if (!(result instanceof Class)) return;
+                    Class<?> type = (Class<?>) result;
+                    if (type.getClassLoader() != lpparam.classLoader) return;
+                    String name = type.getName();
+                    String key = null;
+                    if (name.endsWith(".StoryApi")) key = KEY_GHOST_STORY;
+                    else if (name.endsWith(".ProfileViewerApiService")) key = KEY_GHOST_PROFILE;
+                    else if (name.endsWith(".TypingStatusSenderTimer")) key = KEY_GHOST_TYPING;
+                    if (key == null) return;
+                    for (Method method : type.getDeclaredMethods()) {
+                        boolean match = (KEY_GHOST_STORY.equals(key)
+                                && ("reportStoryViewed".equals(method.getName())
+                                || "reportUserInteraction".equals(method.getName())
+                                || "reportStoryReveal".equals(method.getName())))
+                                || (KEY_GHOST_PROFILE.equals(key) && "reportView".equals(method.getName()))
+                                || (KEY_GHOST_TYPING.equals(key) && method.getReturnType() == void.class
+                                && method.getParameterTypes().length == 1
+                                && method.getParameterTypes()[0] == String.class);
+                        if (!match || method.getReturnType() != void.class) continue;
+                        final String preference = key;
+                        try {
+                            XposedBridge.hookMethod(method, new XC_MethodHook() {
+                                @Override protected void beforeHookedMethod(MethodHookParam call) {
+                                    if (enabled(preference)) call.setResult(null);
+                                }
+                            });
+                            XposedBridge.log("HushLSP Privacy: hooked " + method.toGenericString());
+                        } catch (Throwable error) {
+                            XposedBridge.log("HushLSP Privacy: reporter hook failed: " + error);
+                        }
+                    }
+                }
+            });
+        } catch (Throwable error) {
+            XposedBridge.log("HushLSP Privacy: reporter discovery unavailable: " + error);
+        }
+    }
+
+    /** Runtime story saver for the named story play-area component. */
+    private static void hookStoryDownloadDiscovery(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedBridge.hookAllMethods(ClassLoader.class, "loadClass", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    Object result = param.getResult();
+                    if (!(result instanceof Class)) return;
+                    Class<?> type = (Class<?>) result;
+                    if (type.getClassLoader() != lpparam.classLoader
+                            || !type.getName().endsWith(".StoryImmersivePlayAreaComponent")) return;
+                    try {
+                        for (Method method : type.getDeclaredMethods()) {
+                            Class<?>[] p = method.getParameterTypes();
+                            if (method.getReturnType() != void.class) continue;
+                            if ("onViewCreated".equals(method.getName()) && p.length == 1 && p[0] == View.class) {
+                                XposedBridge.hookMethod(method, new XC_MethodHook() {
+                                    @Override protected void afterHookedMethod(MethodHookParam call) {
+                                        HushStoryDownload.attachPlayArea(call.thisObject, (View) call.args[0]);
+                                    }
+                                });
+                            } else if (p.length == 2 && p[0] == int.class
+                                    && "com.ss.android.ugc.aweme.feed.model.Aweme".equals(p[1].getName())) {
+                                XposedBridge.hookMethod(method, new XC_MethodHook() {
+                                    @Override protected void afterHookedMethod(MethodHookParam call) {
+                                        HushStoryDownload.recordStory(call.thisObject,
+                                                ((Integer) call.args[0]).intValue(), call.args[1]);
+                                    }
+                                });
+                            }
+                        }
+                        XposedBridge.log("HushLSP Downloads: story play-area hooks registered for " + type.getName());
+                    } catch (Throwable error) {
+                        XposedBridge.log("HushLSP Downloads: story play-area inspection failed: " + error);
+                    }
+                }
+            });
+        } catch (Throwable error) {
+            XposedBridge.log("HushLSP Downloads: story discovery unavailable: " + error);
+        }
+    }
+
     /**
      * Application.attach is the first reliable point at which TikTok has a Context.
      * Load the optional extension from HushLSP's own APK assets, not TikTok's assets.
@@ -231,6 +323,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                         Context module = app.createPackageContext("io.hushlsp",
                                 Context.CONTEXT_IGNORE_SECURITY);
                         HushPhotoDownload.init(app);
+                        HushStoryDownload.init(app);
                         // DexKit performs fingerprint-based discovery against TikTok's installed APK.
                         HushDexKit.discover(app.getApplicationInfo().sourceDir, lpparam.classLoader);
                         HushRuntimeDex.load(module, lpparam.classLoader, lpparam);
