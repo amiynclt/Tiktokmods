@@ -23,6 +23,32 @@ public class HushFeedCatalogActivity extends Activity {
  
  private android.content.SharedPreferences prefs(){return getSharedPreferences("io.hushlsp_preferences",MODE_PRIVATE);}
  private void exposePrefsToLsposed(){try{java.io.File f=new java.io.File(getApplicationInfo().dataDir+"/shared_prefs/io.hushlsp_preferences.xml");f.setReadable(true,false);}catch(Throwable ignored){}}
+ private void addHookDiagnostics(LinearLayout page){
+  TextView heading=txt("LIVE TIKTOK HOOK DIAGNOSTICS",12,ACCENT,true);heading.setPadding(0,dp(18),0,dp(8));page.addView(heading);
+  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(bg(PANEL,14));
+  TextView explain=txt("These reports come from TikTok's process. LOADED means LSPosed entered the module; ARMED means a discovery hook is watching; MATCHED means a target method was found and hooked; INVOKED means that method actually ran. REGISTERED only confirms Android framework hook registration—not that TikTok used it.",11,MUTED,false);
+  card.addView(explain);
+  LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);card.addView(rows);
+  String[][] items={{"module","LSPosed entry point"},{"app_attach","TikTok application startup"},{"core","Core runtime hook setup"},{"photo_discovery","Photo-save discovery"},{"photo_save","Photo-save method"},{"ghost_story","Ghost story-view reporter"},{"ghost_profile","Ghost profile-view reporter"},{"ghost_typing","Ghost typing reporter"},{"story_save","Story saver component"},{"screen_capture","Screen-capture callbacks"},{"duet_stitch","Duet / Stitch permission methods"}};
+  Runnable refresh=()->{
+   rows.removeAllViews();
+   android.content.SharedPreferences status=getSharedPreferences(HushHookStatus.PREFS,MODE_PRIVATE);
+   for(String[] item:items){
+    String state=status.getString(item[0]+".state","NOT REPORTED");
+    String detail=status.getString(item[0]+".detail","");
+    long time=status.getLong(item[0]+".time",0L);
+    TextView line=txt(item[1]+"  •  "+state,13,
+      ("MATCHED".equals(state)||"INVOKED".equals(state)||"LOADED".equals(state)||"REGISTERED".equals(state)||"ARMED".equals(state))?ACCENT:Color.WHITE,true);
+    line.setPadding(0,dp(9),0,dp(2));rows.addView(line);
+    if(!detail.isEmpty()){TextView d=txt(detail,10,MUTED,false);rows.addView(d);}
+    if(time>0){TextView t=txt(android.text.format.DateFormat.format("MMM d, HH:mm:ss",time).toString(),9,MUTED,false);rows.addView(t);}
+    View sep=new View(this);sep.setBackgroundColor(Color.rgb(42,53,73));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(1));sp.topMargin=dp(6);rows.addView(sep,sp);
+   }
+  };
+  Button refreshButton=new Button(this);refreshButton.setText("Refresh hook status");refreshButton.setOnClickListener(v->refresh.run());card.addView(refreshButton);
+  refresh.run();
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);page.addView(card,p);
+ }
  private void addRuntimeSwitches(LinearLayout page){
   TextView heading=txt("ACTIVE RUNTIME PORTS — INTERFACE",12,ACCENT,true);heading.setPadding(0,dp(18),0,dp(8));page.addView(heading);
   addSwitch(page,"Turn off screen transitions","Removes TikTok's screen-to-screen animations. In-feed swipes are not changed.","hush_interface_no_transitions");
@@ -122,6 +148,7 @@ public class HushFeedCatalogActivity extends Activity {
   TextView sub=txt("TikTok 48.0.4 • Runtime controls only",13,MUTED,false);sub.setPadding(0,dp(5),0,dp(14));page.addView(sub);
   TextView info=txt("Only controls with runtime code are shown here. Some still require device testing; no reference-only placeholder entries remain.",13,Color.rgb(165,220,205),false);
   info.setPadding(dp(14),dp(12),dp(14),dp(12));info.setBackground(bg(PANEL,14));page.addView(info);
+  addHookDiagnostics(page);
   addRuntimeSwitches(page);
   setContentView(scroll);
  }
