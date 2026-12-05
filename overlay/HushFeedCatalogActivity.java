@@ -35,8 +35,20 @@ public class HushFeedCatalogActivity extends Activity {
   addSwitch(page,"Block advertising ID","Returns the standard all-zero advertising ID and reports ad tracking as limited. This covers Google AdvertisingIdClient.Info when present; other SDK-specific paths may remain.","hush_privacy_block_ad_id");
   TextView downloads=txt("ACTIVE RUNTIME PORTS — DOWNLOADS",12,ACCENT,true);downloads.setPadding(0,dp(18),0,dp(8));page.addView(downloads);
   addSwitch(page,"Allow screenshots and Circle to Search","Prevents TikTok windows from applying Android FLAG_SECURE, allowing screenshots and screen capture. Restart TikTok after changing this setting.","hush_download_allow_screen_capture");
+  addFolderControls(page);
   addSwitch(page,"Prefer watermark-free download URL","Redirects TikTok video saves to its own clean-download address when TikTok 48.0.4 exposes it. This does not guarantee creator-restricted downloads or remove a watermark already embedded in the media.","hush_download_no_watermark");
  }
+
+ private void addFolderControls(LinearLayout page){
+  TextView heading=txt("DOWNLOAD FOLDERS (ANDROID 10+)",12,ACCENT,true);heading.setPadding(0,dp(18),0,dp(8));page.addView(heading);
+  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(bg(PANEL,14));
+  TextView info=txt("Choose folders under DCIM. TikTok saves routed through MediaStore use these paths; app-specific or legacy file-writing paths may not be affected.",12,MUTED,false);card.addView(info);
+  EditText video=new EditText(this);video.setSingleLine(true);video.setTextColor(Color.WHITE);video.setHintTextColor(MUTED);video.setHint("Video folder (default DCIM/TikTok)");video.setText(prefs().getString("hush_download_video_path","DCIM/TikTok"));card.addView(video);
+  EditText photo=new EditText(this);photo.setSingleLine(true);photo.setTextColor(Color.WHITE);photo.setHintTextColor(MUTED);photo.setHint("Photo folder (default DCIM/TikTok)");photo.setText(prefs().getString("hush_download_photo_path","DCIM/TikTok"));card.addView(photo);
+  Button save=new Button(this);save.setText("Save download folders");save.setOnClickListener(v->{String a=video.getText().toString().trim(),b=photo.getText().toString().trim();if(!validFolder(a)||!validFolder(b)){Toast.makeText(this,"Use a relative folder under DCIM; '..' is not allowed.",Toast.LENGTH_LONG).show();return;}prefs().edit().putString("hush_download_video_path",a).putString("hush_download_photo_path",b).commit();exposePrefsToLsposed();Toast.makeText(this,"Download folders saved. Restart TikTok.",Toast.LENGTH_SHORT).show();});card.addView(save);
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);page.addView(card,p);
+ }
+ private boolean validFolder(String s){if(s.isEmpty()||s.length()>180||s.contains("..")||s.startsWith("/")||s.contains("//"))return false;return s.matches("[A-Za-z0-9 _./-]+");}
  private void addSwitch(LinearLayout page,String title,String description,String key){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(bg(PANEL,14));
   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);TextView name=txt(title,14,Color.WHITE,true);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);sw.setChecked(prefs().getBoolean(key,false));row.addView(sw);card.addView(row);
