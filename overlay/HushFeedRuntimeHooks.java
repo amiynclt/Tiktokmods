@@ -2,6 +2,7 @@ package io.hushlsp;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.ClipboardManager;
 import android.content.pm.ShortcutManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -34,6 +35,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final String KEY_BLOCK_CONTACTS = "hush_privacy_block_contacts";
     private static final String KEY_BLOCK_APPS = "hush_privacy_block_installed_apps";
     private static final String KEY_BLOCK_LOCATION = "hush_privacy_block_location";
+    private static final String KEY_BLOCK_CLIPBOARD = "hush_privacy_block_clipboard";
+    private static final String KEY_BLOCK_AD_ID = "hush_privacy_block_ad_id";
     private static volatile boolean shortcutCleanupDone;
 
     private static boolean enabled(String key) {
@@ -55,6 +58,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookContactQueries();
         hookInstalledAppQueries();
         hookLocationAccess();
+        hookClipboardAccess();
+        hookAdvertisingId();
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
     }
 
@@ -213,6 +218,54 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
             }
         } catch (Throwable t) {
             XposedBridge.log("HushLSP: location hooks unavailable: " + t);
+        }
+    }
+
+
+    /** HushFeed Device privacy guard: suppresses all three Android clipboard read APIs. */
+    private static void hookClipboardAccess() {
+        try {
+            XposedBridge.hookAllMethods(ClipboardManager.class, "getPrimaryClip", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (enabled(KEY_BLOCK_CLIPBOARD)) param.setResult(null);
+                }
+            });
+            XposedBridge.hookAllMethods(ClipboardManager.class, "getText", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (enabled(KEY_BLOCK_CLIPBOARD)) param.setResult("");
+                }
+            });
+            XposedBridge.hookAllMethods(ClipboardManager.class, "hasPrimaryClip", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (enabled(KEY_BLOCK_CLIPBOARD)) param.setResult(false);
+                }
+            });
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP: clipboard privacy hooks unavailable: " + t);
+        }
+    }
+
+    /** HushFeed Device privacy guard: returns Google's deleted/opted-out advertising ID. */
+    private static void hookAdvertisingId() {
+        try {
+            Class<?> info = XposedHelpers.findClassIfExists(
+                    "com.google.android.gms.ads.identifier.AdvertisingIdClient$Info",
+                    HushFeedRuntimeHooks.class.getClassLoader());
+            if (info == null) return;
+            XposedBridge.hookAllMethods(info, "getId", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (enabled(KEY_BLOCK_AD_ID)) {
+                        param.setResult("00000000-0000-0000-0000-000000000000");
+                    }
+                }
+            });
+            XposedBridge.hookAllMethods(info, "isLimitAdTrackingEnabled", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (enabled(KEY_BLOCK_AD_ID)) param.setResult(true);
+                }
+            });
+        } catch (Throwable t) {
+            XposedBridge.log("HushLSP: advertising ID hooks unavailable: " + t);
         }
     }
 
