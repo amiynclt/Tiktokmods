@@ -110,7 +110,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
             });
             XposedBridge.hookAllMethods(Activity.class, "unregisterScreenCaptureCallback", new XC_MethodHook() {
                 @Override protected void beforeHookedMethod(MethodHookParam param) {
-                    param.setResult(null);
+                    if (enabled(KEY_ALLOW_SCREEN_CAPTURE)) param.setResult(null);
                 }
             });
             XposedBridge.log("HushLSP Downloads: Activity screen-capture detection callbacks suppressed");
