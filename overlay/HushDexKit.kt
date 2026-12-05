@@ -29,6 +29,12 @@ object HushDexKit {
                         modifiers = Modifier.STATIC
                         returnType = "void"
                         paramCount = 10
+                        invokeMethods {
+                            add {
+                                declaredClass("com.ss.android.ugc.aweme.feed.model.Aweme")
+                                name("getAid")
+                            }
+                        }
                     }
                 }.filter { method ->
                     val params = method.paramTypes.map { it.descriptor }
