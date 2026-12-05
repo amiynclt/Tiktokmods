@@ -174,11 +174,15 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static String safeMediaFolder(String input) {
         if (input == null) return null;
         String value = input.trim().replace('\\\\', '/');
-        while (value.startsWith("/")) value = value.substring(1);
-        if (value.isEmpty() || value.startsWith("..") || value.contains("/../")
-                || value.equals("..") || value.contains("//")) return null;
+        // RELATIVE_PATH must be relative. Do not silently turn an absolute path into
+        // a different folder; reject it, along with traversal and ambiguous segments.
+        if (value.isEmpty() || value.startsWith("/") || value.matches("^[A-Za-z]:.*")
+                || value.contains("//") || value.length() > 180) return null;
+        String[] segments = value.split("/");
+        for (String segment : segments) {
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) return null;
+        }
         if (!value.startsWith("DCIM/") && !value.equals("DCIM")) value = "DCIM/" + value;
-        if (value.length() > 180) return null;
         return value.endsWith("/") ? value : value + "/";
     }
 
@@ -406,11 +410,12 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
             XposedBridge.hookAllMethods(Window.class, "setFlags", new XC_MethodHook() {
                 @Override protected void beforeHookedMethod(MethodHookParam param) {
                     if (!enabled(KEY_ALLOW_SCREEN_CAPTURE) || param.args.length < 2) return;
-                    if (param.args[0] instanceof Integer) {
+                    if (param.args[0] instanceof Integer && param.args[1] instanceof Integer) {
+                        // Window.setFlags(flags, mask) only changes bits selected by mask.
+                        // Clear FLAG_SECURE in flags AND include it in mask so the clear is applied.
                         param.args[0] = ((Integer) param.args[0]) & ~FLAG_SECURE;
+                        param.args[1] = ((Integer) param.args[1]) | FLAG_SECURE;
                     }
-                    // Keep the mask intact: if TikTok is trying to set FLAG_SECURE,
-                    // this makes Android clear that bit rather than leave it unchanged.
                 }
             });
             XposedBridge.hookAllMethods(Window.class, "setAttributes", new XC_MethodHook() {
