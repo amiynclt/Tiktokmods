@@ -110,7 +110,8 @@ public final class HushDexKit {
         }
         return p.length == 1 && android.view.View.class.isAssignableFrom(p[0]);
     }
-\n    private static boolean isPhotoSaveSignature(Method method) {
+
+    private static boolean isPhotoSaveSignature(Method method) {
         Class<?>[] p = method.getParameterTypes();
         return Modifier.isStatic(method.getModifiers()) && method.getReturnType() == void.class
                 && p.length == 10 && p[0] == method.getDeclaringClass()
