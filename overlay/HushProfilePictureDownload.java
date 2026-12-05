@@ -64,7 +64,7 @@ public final class HushProfilePictureDownload {
         }
     }
 
-    private static Object findUser(Object root){
+    private static Object findUser(Object root) throws Exception{
         Set<Object> seen=Collections.newSetFromMap(new IdentityHashMap<Object,Boolean>());
         java.util.ArrayDeque<Object> todo=new java.util.ArrayDeque<>();todo.add(root);
         int depth=0;
