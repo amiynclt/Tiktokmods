@@ -73,6 +73,14 @@ The current upstream catalog contains five entries:
 The separate upstream Downloads patch also includes sticker and comment-media saving, sticker format/box controls, saved-sticker automation, comment-media naming, concurrency, metered-network controls, and the native download share-sheet behavior. These are part of the overall Downloads category scope and must be audited separately from Advanced downloads.
 
 
+## New runtime implementation — Duet, Stitch and Add to Story
+
+- Hooks the stable TikTok model getters `Aweme.getDuetSetting()`, `Aweme.getStitchSetting()`, `User.getDuetSetting()`, `User.getStitchSetting()`, and `InteractPermission.getAllowAddingToStory()`.
+- Duet/Stitch changes only the creator's friends-only value to TikTok's "anyone" value. It does not rewrite commercial restrictions or unrelated privacy/eligibility checks.
+- Add to Story is separately opt-in and changes the content-reuse permission getter to the "anyone" value; private/expired/otherwise ineligible content can still be refused by other checks.
+- Both settings default off and are exposed in the Downloads settings page.
+- This is a runtime getter-level equivalent, not the full upstream DEX patch. Exact getter availability and all call sites must be verified on TikTok 48.0.4; TikTok/server-side checks can still deny the action.
+
 ## New runtime implementation — original photo posts
 
 A first runtime-equivalent photo-save path has been added:
