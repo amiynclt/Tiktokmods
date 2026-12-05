@@ -71,6 +71,7 @@ public class HushFeedCatalogActivity extends Activity {
   concurrency.setSelection(Math.max(0,Math.min(4,prefs().getInt("hush_download_saves_at_once",3)-1)));card.addView(concurrency);
   Switch unmetered=new Switch(this);unmetered.setText("Download photos on unmetered networks only");unmetered.setTextColor(Color.WHITE);unmetered.setChecked(prefs().getBoolean("hush_download_unmetered_only",false));card.addView(unmetered);
   Switch detailsJson=new Switch(this);detailsJson.setText("Save photo post details as JSON");detailsJson.setTextColor(Color.WHITE);detailsJson.setChecked(prefs().getBoolean("hush_download_details_json",false));card.addView(detailsJson);
+  Switch tags=new Switch(this);tags.setText("Include hashtags in details JSON");tags.setTextColor(Color.WHITE);tags.setChecked(prefs().getBoolean("hush_download_tags",false));card.addView(tags);
   TextView detailsHelp=txt("Writes a JSON sidecar beside intercepted still-photo saves with the post ID, creator, caption, creation time, image count and available engagement/sound metadata. Android 10+ only.",11,MUTED,false);detailsHelp.setPadding(0,dp(5),0,0);card.addView(detailsHelp);
   TextView note=txt("Quality selection uses TikTok's listed playable renditions. Codec preference applies when a specific quality is selected; Automatic leaves rendition choice to TikTok. DASH videos stay on TikTok's native route to preserve separate audio. HEVC may not play on every device.",11,MUTED,false);note.setPadding(0,dp(8),0,0);card.addView(note);
   Button save=new Button(this);save.setText("Save download options");save.setOnClickListener(v->{
@@ -82,7 +83,8 @@ public class HushFeedCatalogActivity extends Activity {
     .putString("hush_download_photo_filename_template",photoTemplate.getText().toString().trim())
     .putBoolean("hush_download_video_date",videoDate.isChecked()).putBoolean("hush_download_photo_date",photoDate.isChecked())
     .putInt("hush_download_saves_at_once",concurrencyValues[concurrency.getSelectedItemPosition()]).putBoolean("hush_download_unmetered_only",unmetered.isChecked())
-    .putBoolean("hush_download_details_json",detailsJson.isChecked()).commit();
+    .putBoolean("hush_download_details_json",detailsJson.isChecked())
+    .putBoolean("hush_download_tags",tags.isChecked()).commit();
    exposePrefsToLsposed();Toast.makeText(this,"Download options saved. Restart TikTok.",Toast.LENGTH_SHORT).show();
   });card.addView(save);
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);page.addView(card,p);
