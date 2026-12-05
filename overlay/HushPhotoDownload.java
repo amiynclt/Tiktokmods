@@ -45,37 +45,34 @@ public final class HushPhotoDownload {
             if (!(raw instanceof List)) return false;
             List<?> images = (List<?>) raw;
             List<Integer> chosen = new ArrayList<>();
-            if (indices instanceof Set && !((Set<?>) indices).isEmpty()) {
-                for (Object item : (Set<?>) indices) {
-                    if (!(item instanceof Number)) return false;
-                    int n = ((Number) item).intValue();
-                    if (n < 0 || n >= images.size()) return false;
-                    if (!chosen.contains(n)) chosen.add(n);
-                }
-            } else {
-                for (int i = 0; i < images.size(); i++) chosen.add(i);
+            Set<?> selected = indices instanceof Set ? (Set<?>) indices : null;
+            for (int i = 0; i < images.size(); i++) {
+                if (selected == null || selected.isEmpty() || containsIndex(selected, i)) chosen.add(i);
             }
             if (chosen.isEmpty()) return false;
-            List<String> urls = new ArrayList<>();
+            List<List<String>> urls = new ArrayList<>();
             for (int index : chosen) {
                 Object image = images.get(index);
-                Object address = property(image, "getDisplayImageNoWatermark", "displayImageNoWatermark");
-                String url = firstUrl(address);
-                if (url == null) {
-                    address = property(image, "getDisplayImage", "displayImage");
-                    url = firstUrl(address);
-                }
-                if (url == null) return false; // leave the entire selection to TikTok
-                urls.add(url);
+                List<String> candidates = allUrls(property(image, "getDisplayImageNoWatermark", "displayImageNoWatermark"));
+                List<String> shown = allUrls(property(image, "getDisplayImage", "displayImage"));
+                for (String candidate : shown) if (!candidates.contains(candidate)) candidates.add(candidate);
+                orderPhotoUrls(candidates);
+                if (candidates.isEmpty()) return false; // leave the entire selection to TikTok
+                urls.add(candidates);
             }
             final String aid = safe(property(aweme, "getAid", "aid"));
-            final List<String> work = new ArrayList<>(urls);
+            final List<List<String>> work = new ArrayList<>(urls);
+            final List<Integer> positions = new ArrayList<>(chosen);
             final String prefix = prefString("hush_download_photo_prefix", "");
             final boolean date = enabled("hush_download_photo_date");
             QUEUE.execute(() -> {
                 for (int i = 0; i < work.size(); i++) {
-                    try { saveOne(work.get(i), aid, chosen.get(i), prefix, date); }
-                    catch (Throwable error) { XposedBridge.log("HushLSP original photo save failed: " + error); }
+                    boolean saved = false;
+                    for (String candidate : work.get(i)) {
+                        try { saveOne(candidate, aid, positions.get(i), prefix, date); saved = true; break; }
+                        catch (Throwable error) { XposedBridge.log("HushLSP photo source failed; trying fallback: " + error); }
+                    }
+                    if (!saved) XposedBridge.log("HushLSP: no available source for selected photo " + (positions.get(i) + 1));
                 }
             });
             return true;
@@ -89,10 +86,10 @@ public final class HushPhotoDownload {
         Context context = app;
         if (context == null) return;
         String stamp = date ? new SimpleDateFormat("yyyyMMdd_", Locale.US).format(new Date()) : "";
-        String name = clean(prefix) + stamp + "tiktok_" + clean(aid) + "_" + (index + 1) + ".jpg";
+        String ext = extension(url);\n        String name = clean(prefix) + stamp + "tiktok_" + clean(aid) + "_" + (index + 1) + "." + ext;
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-        values.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+        values.put(MediaStore.MediaColumns.MIME_TYPE, mime(ext));
         if (Build.VERSION.SDK_INT >= 29) {
             String path = prefString("hush_download_photo_path", "DCIM/TikTok");
             values.put(MediaStore.MediaColumns.RELATIVE_PATH, safePath(path));
@@ -133,6 +130,52 @@ public final class HushPhotoDownload {
         }
     }
 
+    private static boolean containsIndex(Set<?> values, int index) {
+        for (Object value : values) if (value instanceof Number && ((Number) value).intValue() == index) return true;
+        return false;
+    }
+    private static List<String> allUrls(Object model) {
+        List<String> result = new ArrayList<>();
+        Object raw = property(model, "getUrlList", "urlList");
+        if (raw instanceof List) for (Object item : (List<?>) raw) {
+            if (item instanceof String) {
+                String url = (String) item;
+                if ((url.startsWith("https://") || url.startsWith("http://")) && !result.contains(url)) result.add(url);
+            }
+        }
+        return result;
+    }
+    private static void orderPhotoUrls(List<String> urls) {
+        List<String> ordered = new ArrayList<>();
+        for (String url : urls) if (urlPath(url).endsWith(".jpg") || urlPath(url).endsWith(".jpeg")) ordered.add(url);
+        for (String url : urls) if (!isHeif(url) && !ordered.contains(url)) ordered.add(url);
+        for (String url : urls) if (isHeif(url) && !ordered.contains(url)) ordered.add(url);
+        urls.clear(); urls.addAll(ordered);
+    }
+    private static boolean isHeif(String url) {
+        String path = urlPath(url);
+        return path.endsWith(".heic") || path.endsWith(".heif") || path.endsWith(".avif");
+    }
+    private static String urlPath(String url) {
+        int end = url.length(), q = url.indexOf('?'), h = url.indexOf('#');
+        if (q >= 0 && q < end) end = q;
+        if (h >= 0 && h < end) end = h;
+        return url.substring(0, end).toLowerCase(Locale.ROOT);
+    }
+    private static String extension(String url) {
+        String path = urlPath(url);
+        for (String ext : new String[]{".jpeg", ".jpg", ".png", ".webp", ".heic", ".heif", ".avif"}) {
+            if (path.endsWith(ext)) return ext.substring(1);
+        }
+        return "jpg";
+    }
+    private static String mime(String ext) {
+        if ("png".equals(ext)) return "image/png";
+        if ("webp".equals(ext)) return "image/webp";
+        if ("heic".equals(ext) || "heif".equals(ext)) return "image/heif";
+        if ("avif".equals(ext)) return "image/avif";
+        return "image/jpeg";
+    }
     private static Object property(Object object, String getter, String field) {
         if (object == null) return null;
         try { return object.getClass().getMethod(getter).invoke(object); } catch (Throwable ignored) {}
