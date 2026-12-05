@@ -57,13 +57,16 @@ public class HushFeedCatalogActivity extends Activity {
   EditText videoPrefix=new EditText(this);videoPrefix.setSingleLine(true);videoPrefix.setTextColor(Color.WHITE);videoPrefix.setHintTextColor(MUTED);videoPrefix.setHint("Optional, e.g. TikTok_");videoPrefix.setText(prefs().getString("hush_download_video_prefix",""));card.addView(videoPrefix);
   TextView photoLabel=txt("Photo filename prefix",13,Color.WHITE,true);photoLabel.setPadding(0,dp(10),0,0);card.addView(photoLabel);
   EditText photoPrefix=new EditText(this);photoPrefix.setSingleLine(true);photoPrefix.setTextColor(Color.WHITE);photoPrefix.setHintTextColor(MUTED);photoPrefix.setHint("Optional, e.g. TikTok_");photoPrefix.setText(prefs().getString("hush_download_photo_prefix",""));card.addView(photoPrefix);
+  Switch videoDate=new Switch(this);videoDate.setText("Add date to video filenames");videoDate.setTextColor(Color.WHITE);videoDate.setChecked(prefs().getBoolean("hush_download_video_date",false));card.addView(videoDate);
+  Switch photoDate=new Switch(this);photoDate.setText("Add date to photo filenames");photoDate.setTextColor(Color.WHITE);photoDate.setChecked(prefs().getBoolean("hush_download_photo_date",false));card.addView(photoDate);
   TextView note=txt("Quality selection uses TikTok's listed playable renditions. DASH videos are left on TikTok's native route to avoid losing their separate audio track. HEVC may not play on every device.",11,MUTED,false);note.setPadding(0,dp(8),0,0);card.addView(note);
   Button save=new Button(this);save.setText("Save download options");save.setOnClickListener(v->{
    String vp=videoPrefix.getText().toString().trim(),pp=photoPrefix.getText().toString().trim();
    if(vp.length()>32||pp.length()>32){Toast.makeText(this,"Filename prefixes must be 32 characters or fewer.",Toast.LENGTH_LONG).show();return;}
    prefs().edit().putString("hush_download_video_quality",qualityValues[quality.getSelectedItemPosition()])
     .putString("hush_download_video_codec",codecValues[codec.getSelectedItemPosition()])
-    .putString("hush_download_video_prefix",vp).putString("hush_download_photo_prefix",pp).commit();
+    .putString("hush_download_video_prefix",vp).putString("hush_download_photo_prefix",pp)
+    .putBoolean("hush_download_video_date",videoDate.isChecked()).putBoolean("hush_download_photo_date",photoDate.isChecked()).commit();
    exposePrefsToLsposed();Toast.makeText(this,"Download options saved. Restart TikTok.",Toast.LENGTH_SHORT).show();
   });card.addView(save);
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);page.addView(card,p);
