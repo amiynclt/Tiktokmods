@@ -37,7 +37,38 @@ public class HushFeedCatalogActivity extends Activity {
   addSwitch(page,"Allow screenshots and Circle to Search","Prevents TikTok windows from applying Android FLAG_SECURE, allowing screenshots and screen capture. Restart TikTok after changing this setting.","hush_download_allow_screen_capture");
   addFolderControls(page);
   addSwitch(page,"Prefer watermark-free download URL","Redirects TikTok video saves to its own clean-download address when TikTok 48.0.4 exposes it. This does not guarantee creator-restricted downloads or remove a watermark already embedded in the media.","hush_download_no_watermark");
+  addDownloadOptions(page);
  }
+
+
+ private void addDownloadOptions(LinearLayout page){
+  TextView heading=txt("VIDEO DOWNLOAD OPTIONS",12,ACCENT,true);heading.setPadding(0,dp(18),0,dp(8));page.addView(heading);
+  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(bg(PANEL,14));
+  TextView q=txt("Preferred video quality",13,Color.WHITE,true);card.addView(q);
+  String[] qualities={"Automatic","Highest available","1080p","720p","540p","480p","360p","Lowest available"};
+  String[] qualityValues={"auto","highest","1080","720","540","480","360","lowest"};
+  Spinner quality=new Spinner(this);quality.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,qualities));
+  String current=prefs().getString("hush_download_video_quality","auto");quality.setSelection(indexOf(qualityValues,current));card.addView(quality);
+  TextView c=txt("Preferred codec",13,Color.WHITE,true);c.setPadding(0,dp(10),0,0);card.addView(c);
+  String[] codecs={"Automatic (H.264 first)","H.264 only","HEVC first"};String[] codecValues={"auto","h264","hevc"};
+  Spinner codec=new Spinner(this);codec.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,codecs));
+  codec.setSelection(indexOf(codecValues,prefs().getString("hush_download_video_codec","auto")));card.addView(codec);
+  TextView prefixLabel=txt("Video filename prefix",13,Color.WHITE,true);prefixLabel.setPadding(0,dp(10),0,0);card.addView(prefixLabel);
+  EditText videoPrefix=new EditText(this);videoPrefix.setSingleLine(true);videoPrefix.setTextColor(Color.WHITE);videoPrefix.setHintTextColor(MUTED);videoPrefix.setHint("Optional, e.g. TikTok_");videoPrefix.setText(prefs().getString("hush_download_video_prefix",""));card.addView(videoPrefix);
+  TextView photoLabel=txt("Photo filename prefix",13,Color.WHITE,true);photoLabel.setPadding(0,dp(10),0,0);card.addView(photoLabel);
+  EditText photoPrefix=new EditText(this);photoPrefix.setSingleLine(true);photoPrefix.setTextColor(Color.WHITE);photoPrefix.setHintTextColor(MUTED);photoPrefix.setHint("Optional, e.g. TikTok_");photoPrefix.setText(prefs().getString("hush_download_photo_prefix",""));card.addView(photoPrefix);
+  TextView note=txt("Quality selection uses TikTok's listed playable renditions. DASH videos are left on TikTok's native route to avoid losing their separate audio track. HEVC may not play on every device.",11,MUTED,false);note.setPadding(0,dp(8),0,0);card.addView(note);
+  Button save=new Button(this);save.setText("Save download options");save.setOnClickListener(v->{
+   String vp=videoPrefix.getText().toString().trim(),pp=photoPrefix.getText().toString().trim();
+   if(vp.length()>32||pp.length()>32){Toast.makeText(this,"Filename prefixes must be 32 characters or fewer.",Toast.LENGTH_LONG).show();return;}
+   prefs().edit().putString("hush_download_video_quality",qualityValues[quality.getSelectedItemPosition()])
+    .putString("hush_download_video_codec",codecValues[codec.getSelectedItemPosition()])
+    .putString("hush_download_video_prefix",vp).putString("hush_download_photo_prefix",pp).commit();
+   exposePrefsToLsposed();Toast.makeText(this,"Download options saved. Restart TikTok.",Toast.LENGTH_SHORT).show();
+  });card.addView(save);
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);page.addView(card,p);
+ }
+ private int indexOf(String[] values,String value){for(int i=0;i<values.length;i++)if(values[i].equals(value))return i;return 0;}
 
  private void addFolderControls(LinearLayout page){
   TextView heading=txt("DOWNLOAD FOLDERS (ANDROID 10+)",12,ACCENT,true);heading.setPadding(0,dp(18),0,dp(8));page.addView(heading);
