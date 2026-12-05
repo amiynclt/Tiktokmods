@@ -146,20 +146,30 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
             Object best = null;
             int bestHeight = 0;
             long bestRate = 0;
+            int bestCodec = Integer.MAX_VALUE;
             int target = qualityTarget(mode);
             boolean lowest = "lowest".equals(mode);
             for (Object gear : (List<?>) gears) {
                 Object addr = property(gear, "getPlayAddr", "playAddr");
                 if (!hasHttpUrl(addr)) continue;
                 int codec = number(property(gear, "isBytevc1", "isBytevc1"));
+                // TikTok codec codes: 0 = H.264, 1 = ByteVC1/HEVC, 2 = ByteVC2.
+                // ByteVC2 is intentionally excluded because many Android players cannot decode it.
+                if (codec < 0 || codec > 1) continue;
                 if ("h264".equals(codecMode) && codec != 0) continue;
-                if ("hevc".equals(codecMode) && codec != 1) continue;
                 String name = string(property(gear, "getGearName", "gearName"));
                 int height = parseHeight(name, addr);
                 if (target > 0 && height <= 0) continue;
                 long rate = longNumber(property(gear, "getBitRate", "bitRate"));
-                if (best == null || betterQuality(height, rate, bestHeight, bestRate, target, lowest)) {
-                    best = addr; bestHeight = height; bestRate = rate;
+                boolean better = best == null || betterQuality(height, rate, bestHeight, bestRate, target, lowest);
+                if (!better && best != null && height == bestHeight) {
+                    // "auto" prefers H.264 at equal resolution; "hevc" means HEVC first,
+                    // not HEVC-only, so H.264 remains a safe fallback when HEVC is absent.
+                    if ("hevc".equals(codecMode)) better = codec == 1 && bestCodec != 1;
+                    else better = codec == 0 && bestCodec != 0;
+                }
+                if (better) {
+                    best = addr; bestHeight = height; bestRate = rate; bestCodec = codec;
                 }
             }
             return best;
