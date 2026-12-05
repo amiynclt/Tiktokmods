@@ -38,6 +38,8 @@ public class HushFeedCatalogActivity extends Activity {
   addFolderControls(page);
   addSwitch(page,"Prefer watermark-free download URL","Redirects TikTok video saves to its own clean-download address when TikTok 48.0.4 exposes it. This does not guarantee creator-restricted downloads or remove a watermark already embedded in the media.","hush_download_no_watermark");
   addSwitch(page,"Save original photo posts","Intercepts TikTok's photo-save job when its runtime signature is detected and downloads the selected still images, preferring TikTok's no-watermark image URLs. Live-photo/video selections remain native.","hush_download_original_photos");
+  addSwitch(page,"Allow Duet and Stitch","Relaxes creator friends-only restrictions on Duet and Stitch. Commercial restrictions, private posts and other independent TikTok restrictions remain in force.","hush_download_allow_duet_stitch");
+  addSwitch(page,"Allow Add to Story","Relaxes the creator's content-reuse permission for Add to Story. TikTok may still reject private, expired or otherwise ineligible posts.","hush_download_allow_add_to_story");
   addDownloadOptions(page);
  }
 
