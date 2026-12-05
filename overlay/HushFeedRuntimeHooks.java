@@ -61,6 +61,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final Set<String> PHOTO_JOB_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> PRIVACY_REPORTER_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> STORY_COMPONENT_HOOKS = Collections.synchronizedSet(new HashSet<String>());
+    private static final Set<String> AVATAR_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final ThreadLocal<Boolean> PHOTO_SCAN_ACTIVE = new ThreadLocal<Boolean>();
 
     private static boolean enabled(String key) {
@@ -185,6 +186,31 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         } catch (Throwable hookError) {
             PHOTO_JOB_HOOKS.remove(key);
             XposedBridge.log("HushLSP Downloads: photo-save hook failed: " + hookError);
+        }
+    }
+
+    /** Hook the exact HushFeed avatar long-press method resolved by DexKit fingerprints. */
+    static void hookProfileAvatarMethod(final Method method) {
+        final String key = method.toGenericString();
+        if (!AVATAR_HOOKS.add(key)) return;
+        try {
+            XposedBridge.hookMethod(method, new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam call) {
+                    if (!enabled("hush_download_save_profile_picture")) return;
+                    Object listener = java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                            ? call.args[0] : call.thisObject;
+                    Object candidate = call.args.length == 0 ? null : call.args[call.args.length - 1];
+                    if (!(candidate instanceof View)) return;
+                    HushHookStatus.report("profile_avatar", "INVOKED", "HushFeed avatar long-press handler invoked");
+                    if (HushProfilePictureDownload.onLongPress(listener, (View) candidate)) call.setResult(null);
+                }
+            });
+            HushHookStatus.report("profile_avatar", "MATCHED", method.getDeclaringClass().getName() + " avatar long-press method hooked");
+            XposedBridge.log("HushLSP: hooked HushFeed avatar gesture " + key);
+        } catch (Throwable error) {
+            AVATAR_HOOKS.remove(key);
+            HushHookStatus.report("profile_avatar", "FAILED", String.valueOf(error));
+            XposedBridge.log("HushLSP: avatar hook failed: " + error);
         }
     }
 
@@ -351,6 +377,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                                 Context.CONTEXT_IGNORE_SECURITY);
                         HushPhotoDownload.init(app);
                         HushStoryDownload.init(app);
+                        HushProfilePictureDownload.init(app);
                         // DexKit performs fingerprint-based discovery against TikTok's installed APK.
                         HushDexKit.discover(app.getApplicationInfo().sourceDir, lpparam.classLoader);
                         HushRuntimeDex.load(module, lpparam.classLoader, lpparam);
