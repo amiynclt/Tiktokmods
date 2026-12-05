@@ -82,7 +82,7 @@ A first runtime-equivalent photo-save path has been added:
 - Downloads the selected image URLs off the main thread and publishes source-format images through MediaStore, using the configured photo folder, prefix and optional date stamp.
 - Exposes a 1–5 worker concurrency limit for this photo worker and an unmetered-network-only guard; these controls do not yet govern TikTok's native video saves or other HushFeed download types.
 - Live-photo/video jobs, unknown signatures, missing image URLs and unsupported model shapes are left to TikTok's native save path.
-- The setting is off by default. CI compilation is required; actual TikTok 48.0.4 runtime signature discovery, image URL shape, gallery output and partial network-failure behavior still require device verification.
+- The worker retries each source once, falls back across the discovered URL list, rejects empty responses and enforces a 100 MB streaming limit. The setting is off by default. Actual TikTok 48.0.4 runtime signature discovery, image URL shape, gallery output and network behavior still require device verification.
 
 This is a focused first implementation, not a claim that the complete upstream OriginalPhotos engine (photo/video conversion, live-photo coordination, queue/progress, duplicate checks, covers, sound and native-save resumption) has been ported.
 
