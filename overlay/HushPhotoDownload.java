@@ -10,6 +10,7 @@ import android.os.Build;
 import android.provider.MediaStore;
 import android.util.Log;
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -221,7 +222,14 @@ public final class HushPhotoDownload {
             json.put("creator", creator);
             Object author = property(aweme, "getAuthor", "author");
             json.put("username", safe(property(author, "getUniqueId", "uniqueId")));
-            json.put("caption", safe(property(aweme, "getDesc", "desc")));
+            String caption = safe(property(aweme, "getDesc", "desc"));
+            json.put("caption", caption);
+            if (enabled("hush_download_tags")) {
+                java.util.regex.Matcher tags = java.util.regex.Pattern.compile("(?<!\\\\w)#([\\\\p{L}\\\\p{N}_]+)").matcher(caption);
+                JSONArray tagList = new JSONArray();
+                while (tags.find()) tagList.put(tags.group(1));
+                json.put("hashtags", tagList);
+            }
             json.put("created_at", createdAtSeconds);
             json.put("image_count", imageCount);
             Object stats = property(aweme, "getStatistics", "statistics");
