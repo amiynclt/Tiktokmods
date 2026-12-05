@@ -73,6 +73,18 @@ The current upstream catalog contains five entries:
 The separate upstream Downloads patch also includes sticker and comment-media saving, sticker format/box controls, saved-sticker automation, comment-media naming, concurrency, metered-network controls, and the native download share-sheet behavior. These are part of the overall Downloads category scope and must be audited separately from Advanced downloads.
 
 
+## New runtime implementation — original photo posts
+
+A first runtime-equivalent photo-save path has been added:
+
+- Discovers TikTok's static photo-save job by its stable ten-argument signature when its obfuscated class is loaded; no obfuscated class or method name is hardcoded.
+- When enabled, accepts ordinary still-photo selections, reads the selected image indices from the post's photo-mode model, prefers `displayImageNoWatermark`, and falls back to `displayImage`.
+- Downloads the selected image URLs off the main thread and publishes JPEGs through MediaStore, using the configured photo folder, prefix and optional date stamp.
+- Live-photo/video jobs, unknown signatures, missing image URLs and unsupported model shapes are left to TikTok's native save path.
+- The setting is off by default. CI compilation is required; actual TikTok 48.0.4 runtime signature discovery, image URL shape, gallery output and partial network-failure behavior still require device verification.
+
+This is a focused first implementation, not a claim that the complete upstream OriginalPhotos engine (photo/video conversion, live-photo coordination, queue/progress, duplicate checks, covers, sound and native-save resumption) has been ported.
+
 ## Separate upstream Downloads patch — additional options
 
 | Upstream setting | Default | HushLSP status |
