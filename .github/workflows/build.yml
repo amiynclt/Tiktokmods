@@ -43,10 +43,6 @@ jobs:
       - name: Apply HushFeed reference UI
         run: python3 overlay/apply_overlay.py
 
-      - name: Generate feature reference catalogue
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: python3 tools/gen_catalog.py
-
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" :app:assembleDebug --no-daemon
 
