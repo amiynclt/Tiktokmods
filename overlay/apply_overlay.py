@@ -4,12 +4,8 @@ import os, shutil, xml.etree.ElementTree as ET
 
 root=Path(os.environ["PROJECT_DIR"]); app=root/"app"
 java=app/"src/main/java/io/hushlsp"; java.mkdir(parents=True,exist_ok=True)
-for name in ("HushFeedCatalog.java","HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushPhotoDownload.java","HushRuntimeDex.java"):
+for name in ("HushFeedCatalog.java","HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushPhotoDownload.java","HushRuntimeDex.java","HushDexKit.java"):
     shutil.copy2(Path("overlay")/name,java/name)
-
-# HushDexKit is Kotlin because DexKit's supported query API is Kotlin-DSL based.
-kotlin_dir=app/"src/main/kotlin/io/hushlsp"; kotlin_dir.mkdir(parents=True,exist_ok=True)
-shutil.copy2(Path("overlay")/"HushDexKit.kt",kotlin_dir/"HushDexKit.kt")
 
 # Add the official DexKit runtime and its FlatBuffers dependency to the starter project.
 gradle_file=app/"build.gradle.kts"
