@@ -29,7 +29,7 @@ public class HushFeedCatalogActivity extends Activity {
   TextView explain=txt("These reports come from TikTok's process. LOADED means LSPosed entered the module; ARMED means a discovery hook is watching; MATCHED means a target method was found and hooked; INVOKED means that method actually ran. REGISTERED only confirms Android framework hook registration—not that TikTok used it.",11,MUTED,false);
   card.addView(explain);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);card.addView(rows);
-  String[][] items={{"module","LSPosed entry point"},{"settings_entry","In-TikTok settings shortcut"},{"app_attach","TikTok application startup"},{"core","Core runtime hook setup"},{"privacy_discovery","Privacy reporter discovery"},{"story_discovery","Story saver discovery"},{"photo_discovery","Photo-save discovery"},{"photo_save","Photo-save method"},{"profile_avatar_discovery","Profile-avatar discovery"},{"profile_avatar","Profile-picture save"},{"ghost_story","Ghost story-view reporter"},{"ghost_profile","Ghost profile-view reporter"},{"ghost_typing","Ghost typing reporter"},{"story_save","Story saver component"},{"screen_capture","Screen-capture callbacks"},{"duet_stitch","Duet / Stitch permission methods"}};
+  String[][] items={{"module","LSPosed entry point"},{"settings_entry","In-TikTok settings shortcut"},{"app_attach","TikTok application startup"},{"core","Core runtime hook setup"},{"privacy_discovery","Privacy reporter discovery"},{"story_discovery","Story saver discovery"},{"photo_discovery","Photo-save discovery"},{"photo_save","Photo-save method"},{"profile_avatar_discovery","Profile-avatar discovery"},{"profile_avatar","Profile-picture save"},{"ghost_story","Ghost story-view reporter"},{"ghost_profile","Ghost profile-view reporter"},{"ghost_typing","Ghost typing reporter"},{"story_save","Story saver component"},{"screen_capture","Screen-capture callbacks"},{"turn_off_haptics","Turn off haptics"},{"duet_stitch","Duet / Stitch permission methods"}};
   Runnable refresh=()->{
    rows.removeAllViews();
    android.content.SharedPreferences status=getSharedPreferences(HushHookStatus.PREFS,MODE_PRIVATE);
@@ -52,6 +52,7 @@ public class HushFeedCatalogActivity extends Activity {
  private void addRuntimeSwitches(LinearLayout page){
   TextView heading=txt("ACTIVE RUNTIME PORTS — INTERFACE",12,ACCENT,true);heading.setPadding(0,dp(18),0,dp(8));page.addView(heading);
   addSwitch(page,"Turn off screen transitions","Removes TikTok's screen-to-screen animations. In-feed swipes are not changed.","hush_interface_no_transitions");
+  addSwitch(page,"Turn off haptics","Stops TikTok-triggered View haptics and unpatterned vibration calls. Notification vibration patterns and keyboard/system haptics are left alone. Long-press framework feedback is not covered by this runtime-only port.","hush_interaction_turn_off_haptics");
   addSwitch(page,"Hide launcher shortcuts","Removes TikTok's dynamic long-press launcher shortcuts. Pinned shortcuts are not touched.","hush_interface_hide_shortcuts");
   TextView privacy=txt("ACTIVE RUNTIME PORTS — PRIVACY",12,ACCENT,true);privacy.setPadding(0,dp(18),0,dp(8));page.addView(privacy);
   addSwitch(page,"Block contact list access","Returns an empty contacts cursor to TikTok; other content providers continue normally.","hush_privacy_block_contacts");
