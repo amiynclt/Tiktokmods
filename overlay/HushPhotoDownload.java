@@ -44,7 +44,7 @@ public final class HushPhotoDownload {
     }
 
     public static boolean startPhotoJob(Object aweme, Object indices, boolean livePhoto) {
-        if (livePhoto || aweme == null || app == null || !enabled("hush_download_original_photos")) return false;
+        if (aweme == null || app == null || !enabled("hush_download_original_photos")) return false;
         if (enabled("hush_download_unmetered_only") && !isUnmetered(app)) return false;
         if (Build.VERSION.SDK_INT < 29 && app.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
@@ -54,10 +54,13 @@ public final class HushPhotoDownload {
             Object raw = property(info, "getImageList", "imageList");
             if (!(raw instanceof List)) return false;
             List<?> images = (List<?>) raw;
-            List<Integer> chosen = new ArrayList<>();
             Set<?> selected = indices instanceof Set ? (Set<?>) indices : null;
+            // TikTok sets this flag for its photo picker even when every selected item is a still.
+            // Preserve native handling only when one of the actually selected items has a live video.
+            if (livePhoto && anyChosenIsLive(images, selected)) return false;
+            List<Integer> chosen = new ArrayList<>();
             for (int i = 0; i < images.size(); i++) {
-                if (selected == null || selected.isEmpty() || containsIndex(selected, i)) chosen.add(i);
+                if (selected == null || containsIndex(selected, i)) chosen.add(i);
             }
             if (chosen.isEmpty()) return false;
             List<List<String>> urls = new ArrayList<>();
@@ -352,6 +355,22 @@ public final class HushPhotoDownload {
         } finally {
             if (!complete) app.getContentResolver().delete(row, null, null);
         }
+    }
+
+    /**
+     * TikTok's photo-job boolean is not a blanket "video" marker: it is also true for the
+     * picker when saving ordinary stills. Only leave the complete native job alone when one
+     * of the selected photos actually carries a live-photo video. An unreadable item is treated
+     * conservatively so a live video is never swallowed by the still-image downloader.
+     */
+    private static boolean anyChosenIsLive(List<?> images, Set<?> selected) {
+        if (images == null) return true;
+        for (int i = 0; i < images.size(); i++) {
+            if (selected != null && !containsIndex(selected, i)) continue;
+            Object live = property(images.get(i), "getLivePhotoStruct", "livePhotoStruct");
+            if (live != null && property(live, "getVideoModel", "videoModel") != null) return true;
+        }
+        return false;
     }
 
     private static boolean containsIndex(Set<?> values, int index) {
