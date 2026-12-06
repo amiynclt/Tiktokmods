@@ -156,3 +156,19 @@ The supplied decompiled patcher files were inspected and mapped to the unchanged
 - StoryLongPressBridge, StoryShareSaveHooks, owned share actions, GridPickHook, and FollowListExportHooks: still require separate runtime equivalents. Their upstream DEX insertion code cannot be loaded directly as LSPosed hooks.
 
 The uploaded patcher smali is not a standalone runtime implementation: it depends on Morphe patcher fingerprints, mutable DEX instructions, and HushFeed extension classes. HushLSP therefore ports each behavior through runtime discovery and hooks rather than packaging the patcher classes into the LSPosed APK.
+
+## Additional uploaded Downloads patcher smali — 6 December 2026
+
+The second upload batch adds nine decompiled files. These are source evidence for further runtime ports, not executable LSPosed hooks by themselves.
+
+| Supplied fingerprint / patcher | What the upstream source establishes | HushLSP status |
+|---|---|---|
+| `CleanDownloadAddressFingerprint.smali` | `Video.getDownloadNoWatermarkAddr(): UrlModel`; the Advanced downloads patch routes both normal and clean download-address getters through `QualitySelector.download`. | Existing clean-address handling is only partial. The exact paired getter interception and quality-selector contract must be verified against TikTok 48.0.4. |
+| `CommentImageWatermarkFingerprint.smali` + `$0` | A void method taking a Bitmap, containing `[tiktok_logo]`, and drawing a Bitmap through `Canvas.drawBitmap`; this is the comment-image watermark drawing path. | Not ported. Needs a unique runtime fingerprint and a narrowly scoped conditional skip that leaves unrelated comment-image rendering intact. |
+| `CommentPhotoSaveFingerprint.smali` | The comment-photo save path is identified by `bpea-comment_photo_save_request_storage`; upstream uses it to preserve the tapped comment media/live-photo context. | Not ported. Must inspect the tapped comment/photo model and preserve TikTok's native fallback for unsupported media. |
+| `CollectionGridHolderBindFingerprint.smali` + `$0` | Favorites collection cells use a distinct `AbsAwemeViewHolder`; the bind takes no Aweme argument and reads the post from its own first `iget-object` field. The holder is associated with `CollectionContentAssem`. | Not ported. The existing collection-grid hook needs a runtime equivalent that reads the exact bound Aweme field and passes it to the picker without replacing TikTok listeners. |
+| `DownloadsPatchKt.smali` + `$0` + `$1` | The separate Downloads patch includes destination-name capture/formatting, camera-path validation, clean-watermark checks, post-download Share-to suppression, photo/live-photo comment saving, sticker-source registration, video/photo MediaStore URI routing, and other bytecode edits. | Not ported as a whole. Its mutable-DEX helper lambdas cannot be reused as runtime hooks; each behavior needs a corresponding method/field fingerprint and native fallback. |
+
+The new files also confirm two important boundaries: (1) the clean download address is a distinct TikTok model getter and must not be conflated with the generic video URL path; (2) comment-photo saving and comment-image watermark drawing are separate operations, so disabling the watermark must not accidentally suppress saving or ordinary image rendering.
+
+The CI run that already packages the preceding source is [Build #194](https://github.com/amiynclt/Tiktokmods/actions/runs/47594180208). It predates this second upload batch and does not include any implementation from these nine files.
