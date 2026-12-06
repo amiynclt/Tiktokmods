@@ -27,7 +27,7 @@ The current upstream catalog contains five entries:
 | download_ask_quality | false | Not ported |
 | download_original_photos | false | Partial: runtime photo-save interception and original URL download; format conversion, full retry semantics and device verification remain |
 | keep_photos_as_sent | false | Not ported |
-| download_photos_as_video | false | Not ported |
+| download_photos_as_video | false | Partial: runtime fingerprint intercepts TikTok's Photo Mode "Download video" choice and, when original-photo saving is enabled, saves source photos; HushFeed's slideshow MP4 encoder/quality/duration controls are not ported |
 | photo_video_seconds | 3 | Not ported |
 | download_audio_track | false | Not ported |
 | download_sound_format | original | Not ported |
@@ -143,3 +143,16 @@ Downloads is complete only when:
 - Destructive profile-grid deletion remains explicitly opt-in and separately tested.
 
 Current CI success only establishes that the present source compiles and packages. It does not satisfy the device-test gate.
+
+## Uploaded AdvancedDownloadsPatchKt smali — runtime port mapping
+
+The supplied decompiled patcher files were inspected and mapped to the unchanged-APK runtime architecture:
+
+- isPhotoSaveJob / interceptPhotoSaveJob: existing ten-argument job discovery and interception; photo selection and live-photo fallback have been tightened.
+- isPhotoVideoConversion / interceptPhotoVideoConversion: now has a DexKit fingerprint using the three upstream marker strings and the exact static (Aweme, String, Function1) -> void signature. When original-photo saving is enabled, still-photo posts route to the photo worker; live-photo posts remain native.
+- OwnProfileAvatarLongPressFingerprint / OtherProfileAvatarLongPressFingerprint: discovery now requires the paired own/other handlers on the same listener class and exactly one captured object field, matching the supplied avatarCaptureField contract. The hook reads that captured field before resolving the User.
+- StoryPlayAreaViewFingerprint / StoryPlayAreaBindFingerprint: existing runtime story component discovery covers view creation and both (int, Aweme) binding methods, but it does not yet port the native timer bridge or picker-release coordination.
+- PhotoGalleryCopyFingerprint / recordPhotoGalleryCopy: not yet ported; already-saved photo bookkeeping is not claimed.
+- StoryLongPressBridge, StoryShareSaveHooks, owned share actions, GridPickHook, and FollowListExportHooks: still require separate runtime equivalents. Their upstream DEX insertion code cannot be loaded directly as LSPosed hooks.
+
+The uploaded patcher smali is not a standalone runtime implementation: it depends on Morphe patcher fingerprints, mutable DEX instructions, and HushFeed extension classes. HushLSP therefore ports each behavior through runtime discovery and hooks rather than packaging the patcher classes into the LSPosed APK.
