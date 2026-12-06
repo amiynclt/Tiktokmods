@@ -369,27 +369,47 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     "com.ss.android.ugc.aweme.feed.model.FeedItemList",
                     lpparam.classLoader, "getItems", new XC_MethodHook() {
                 @Override protected void afterHookedMethod(MethodHookParam param) {
-                    if (!enabled("hush_feed_hide_ads")) return;
+                    final boolean hideAds = enabled("hush_feed_hide_ads");
+                    final boolean hideLive = enabled("hush_feed_hide_live");
+                    final boolean hideStories = enabled("hush_feed_hide_stories");
+                    final boolean hidePhotos = enabled("hush_feed_hide_photos");
+                    final boolean hideShop = enabled("hush_feed_hide_shop");
+                    final boolean blockKeywords = enabled("hush_feed_block_keywords");
+                    if (!(hideAds || hideLive || hideStories || hidePhotos || hideShop || blockKeywords)) return;
                     Object value = param.getResult();
                     if (!(value instanceof List)) return;
                     List<?> source = (List<?>) value;
                     if (source.isEmpty()) return;
+                    String keywordRules = "";
+                    if (blockKeywords) {
+                        try {
+                            XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREF_FILE);
+                            p.reload();
+                            keywordRules = p.getString("hush_feed_blocked_caption_words", "");
+                        } catch (Throwable ignored) {}
+                    }
                     java.util.ArrayList<Object> kept = new java.util.ArrayList<Object>(source.size());
-                    int removed = 0;
+                    int removedAds = 0, removedLive = 0, removedStories = 0, removedPhotos = 0, removedShop = 0, removedKeywords = 0;
                     for (Object item : source) {
                         if (item == null) { kept.add(null); continue; }
-                        boolean filtered = isFeedAdCandidate(item)
-                                || (enabled("hush_feed_hide_live") && isFeedLive(item))
-                                || (enabled("hush_feed_hide_stories") && feedBoolean(item, "getIsTikTokStory"))
-                                || (enabled("hush_feed_hide_photos") && isFeedPhotoPost(item))
-                                || (enabled("hush_feed_hide_shop") && isFeedShopItem(item))
-                                || (enabled("hush_feed_block_keywords") && matchesBlockedCaption(item));
-                        if (filtered) removed++; else kept.add(item);
+                        boolean filtered = false;
+                        if (hideAds && isFeedAdCandidate(item)) { removedAds++; filtered = true; }
+                        else if (hideLive && isFeedLive(item)) { removedLive++; filtered = true; }
+                        else if (hideStories && feedBoolean(item, "getIsTikTokStory")) { removedStories++; filtered = true; }
+                        else if (hidePhotos && isFeedPhotoPost(item)) { removedPhotos++; filtered = true; }
+                        else if (hideShop && isFeedShopItem(item)) { removedShop++; filtered = true; }
+                        else if (blockKeywords && matchesBlockedCaption(item, keywordRules)) { removedKeywords++; filtered = true; }
+                        if (!filtered) kept.add(item);
                     }
+                    int removed = removedAds + removedLive + removedStories + removedPhotos + removedShop + removedKeywords;
                     if (removed > 0) {
                         param.setResult(kept);
-                        HushHookStatus.report("feed_hide_ads", "INVOKED",
-                                "Removed " + removed + " explicitly marked sponsored item(s) from FeedItemList");
+                        if (removedAds > 0) HushHookStatus.report("feed_hide_ads", "INVOKED", "Removed " + removedAds + " ad/promotion item(s)");
+                        if (removedLive > 0) HushHookStatus.report("feed_hide_live", "INVOKED", "Removed " + removedLive + " LIVE item(s)");
+                        if (removedStories > 0) HushHookStatus.report("feed_hide_stories", "INVOKED", "Removed " + removedStories + " story item(s)");
+                        if (removedPhotos > 0) HushHookStatus.report("feed_hide_photos", "INVOKED", "Removed " + removedPhotos + " photo post(s)");
+                        if (removedShop > 0) HushHookStatus.report("feed_hide_shop", "INVOKED", "Removed " + removedShop + " Shop item(s)");
+                        if (removedKeywords > 0) HushHookStatus.report("feed_block_keywords", "INVOKED", "Removed " + removedKeywords + " caption keyword match(es)");
                     }
                 }
             });
@@ -432,16 +452,10 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         return false;
     }
 
-    private static boolean matchesBlockedCaption(Object item) {
+    private static boolean matchesBlockedCaption(Object item, String rules) {
         Object caption = feedObject(item, "getDesc", "desc");
         if (!(caption instanceof String)) return false;
         String text = ((String) caption).toLowerCase(java.util.Locale.ROOT);
-        String rules;
-        try {
-            XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREF_FILE);
-            p.reload();
-            rules = p.getString("hush_feed_blocked_caption_words", "");
-        } catch (Throwable ignored) { return false; }
         if (rules == null || rules.trim().isEmpty()) return false;
         for (String entry : rules.split("[,\\n]")) {
             String phrase = entry.trim().toLowerCase(java.util.Locale.ROOT);
