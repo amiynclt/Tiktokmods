@@ -378,17 +378,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     int removed = 0;
                     for (Object item : source) {
                         if (item == null) { kept.add(null); continue; }
-                        boolean ad = false;
-                        try {
-                            Object marked = XposedHelpers.callMethod(item, "isAd");
-                            ad = Boolean.TRUE.equals(marked);
-                        } catch (Throwable ignored) {}
-                        if (!ad) {
-                            try {
-                                Object soft = XposedHelpers.callMethod(item, "isSoftAd");
-                                ad = Boolean.TRUE.equals(soft);
-                            } catch (Throwable ignored) {}
-                        }
+                        boolean ad = isFeedAdCandidate(item);
                         if (ad) removed++; else kept.add(item);
                     }
                     if (removed > 0) {
@@ -405,6 +395,49 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
             HushHookStatus.report("feed_hide_ads", "FAILED", String.valueOf(error));
             XposedBridge.log("HushLSP Feed: ad filter hook unavailable: " + error);
         }
+    }
+
+    /**
+     * Runtime-safe subset of HushFeed AdsFilter. Only positive, explicit ad signals remove an
+     * item; missing/obfuscated accessors fail open so ordinary videos are never guessed to be ads.
+     */
+    private static boolean isFeedAdCandidate(Object item) {
+        if (item == null) return false;
+        if (feedBoolean(item, "isAd") || feedBoolean(item, "isSoftAd")
+                || feedBoolean(item, "isWithPromotionalMusic")) return true;
+        if (feedObject(item, "getAwemeRawAd", "awemeRawAd") != null) return true;
+
+        Object commerce = feedObject(item, "getCommerceVideoAuthInfo", "commerceVideoAuthInfo");
+        if (commerce != null && feedBoolean(commerce, "isPseudoAd")
+                && feedObject(commerce, "getPseudoAdData", "pseudoAdData") != null) return true;
+
+        Object insert = feedObject(item, "getCardInsertInfo", "cardInsertInfo");
+        Object cardType = insert == null ? null : feedObject(insert, "getCardType", "cardType");
+        if (cardType instanceof Number) {
+            int type = ((Number) cardType).intValue();
+            // Lemon8's full-screen install promotion and TikTok's Lynx insert card.
+            if (type == 9) return true;
+            if (type == 40 || type == 105 || type == 114) {
+                Object impl = feedObject(insert, "getCardImplType", "cardImplType");
+                Object awemeType = feedObject(item, "getAwemeType", "awemeType");
+                if (impl instanceof Number && ((Number) impl).intValue() == 2
+                        && awemeType instanceof Number && ((Number) awemeType).intValue() == 105) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean feedBoolean(Object target, String method) {
+        try { return Boolean.TRUE.equals(XposedHelpers.callMethod(target, method)); }
+        catch (Throwable ignored) { return false; }
+    }
+
+    private static Object feedObject(Object target, String getter, String field) {
+        if (target == null) return null;
+        try { return XposedHelpers.callMethod(target, getter); }
+        catch (Throwable ignored) {}
+        try { return XposedHelpers.getObjectField(target, field); }
+        catch (Throwable ignored) { return null; }
     }
 
     /** Discover stable, named HushFeed privacy reporter APIs as TikTok loads them. */
