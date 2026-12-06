@@ -51,7 +51,7 @@ The current upstream catalog contains five entries:
 | ytdlnis_background | false | Not ported |
 | save_profile_picture | false | Not ported |
 | profile_picture_viewer | false | Not ported |
-| save_story | false | Not ported |
+| save_story | false | Partial: long-press video download and photo-mode story routing; native hold timer and full upstream media pipeline not ported |
 | save_story_from_share | false | Not ported |
 | save_story_pick | false | Not ported |
 | pick_grid_videos | false | Not ported |
