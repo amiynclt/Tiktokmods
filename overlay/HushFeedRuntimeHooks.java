@@ -59,6 +59,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static volatile boolean shortcutCleanupDone;
     private static volatile ClassLoader targetLoader;
     private static final Set<String> PHOTO_JOB_HOOKS = Collections.synchronizedSet(new HashSet<String>());
+    private static final Set<String> PHOTO_VIDEO_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> PRIVACY_REPORTER_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> STORY_COMPONENT_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> AVATAR_HOOKS = Collections.synchronizedSet(new HashSet<String>());
@@ -258,6 +259,31 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
             AVATAR_HOOKS.remove(key);
             HushHookStatus.report("profile_avatar", "FAILED", String.valueOf(error));
             XposedBridge.log("HushLSP: avatar hook failed: " + error);
+        }
+    }
+
+    /** Runtime counterpart of AdvancedDownloadsPatchKt.interceptPhotoVideoConversion. */
+    static void hookPhotoVideoConversionMethod(final Method method) {
+        final String key = method.toGenericString();
+        if (!PHOTO_VIDEO_HOOKS.add(key)) return;
+        try {
+            XposedBridge.hookMethod(method, new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam call) {
+                    if (call.args == null || call.args.length != 3) return;
+                    HushHookStatus.report("photo_video_conversion", "INVOKED",
+                            "TikTok Photo Mode video-choice method was called");
+                    if (HushPhotoDownload.startImageAsVideo(call.args[0])) {
+                        call.setResult(null);
+                    }
+                }
+            });
+            HushHookStatus.report("photo_video_conversion", "MATCHED",
+                    method.getDeclaringClass().getName() + " Photo Mode video-choice method hooked");
+            XposedBridge.log("HushLSP Downloads: Photo Mode video-choice hook installed " + key);
+        } catch (Throwable error) {
+            PHOTO_VIDEO_HOOKS.remove(key);
+            HushHookStatus.report("photo_video_conversion", "FAILED", String.valueOf(error));
+            XposedBridge.log("HushLSP Downloads: Photo Mode video-choice hook failed: " + error);
         }
     }
 
