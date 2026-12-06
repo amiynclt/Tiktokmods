@@ -382,7 +382,8 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                                 || (enabled("hush_feed_hide_live") && isFeedLive(item))
                                 || (enabled("hush_feed_hide_stories") && feedBoolean(item, "getIsTikTokStory"))
                                 || (enabled("hush_feed_hide_photos") && isFeedPhotoPost(item))
-                                || (enabled("hush_feed_hide_shop") && isFeedShopItem(item));
+                                || (enabled("hush_feed_hide_shop") && isFeedShopItem(item))
+                                || (enabled("hush_feed_block_keywords") && matchesBlockedCaption(item));
                         if (filtered) removed++; else kept.add(item);
                     }
                     if (removed > 0) {
@@ -427,6 +428,24 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                 if (impl instanceof Number && ((Number) impl).intValue() == 2
                         && awemeType instanceof Number && ((Number) awemeType).intValue() == 105) return true;
             }
+        }
+        return false;
+    }
+
+    private static boolean matchesBlockedCaption(Object item) {
+        Object caption = feedObject(item, "getDesc", "desc");
+        if (!(caption instanceof String)) return false;
+        String text = ((String) caption).toLowerCase(java.util.Locale.ROOT);
+        String rules;
+        try {
+            XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREF_FILE);
+            p.reload();
+            rules = p.getString("hush_feed_blocked_caption_words", "");
+        } catch (Throwable ignored) { return false; }
+        if (rules == null || rules.trim().isEmpty()) return false;
+        for (String entry : rules.split("[,\\n]")) {
+            String phrase = entry.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!phrase.isEmpty() && text.contains(phrase)) return true;
         }
         return false;
     }
