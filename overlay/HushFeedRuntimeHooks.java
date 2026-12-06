@@ -62,6 +62,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static final Set<String> PRIVACY_REPORTER_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> STORY_COMPONENT_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> AVATAR_HOOKS = Collections.synchronizedSet(new HashSet<String>());
+    private static final Set<String> READ_RECEIPT_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final ThreadLocal<Boolean> PHOTO_SCAN_ACTIVE = new ThreadLocal<Boolean>();
 
     private static boolean enabled(String key) {
@@ -93,6 +94,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookAllowScreenCapture();
         hookDisableScreenCaptureDetection();
         hookTurnOffHaptics();
+        hookReadReceiptDiscovery(lpparam);
         hookDuetAndStitch();
         hookPhotoSaveJobDiscovery(lpparam);
         hookApplicationAttach(lpparam);
@@ -373,6 +375,65 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         } catch (Throwable error) {
             HushHookStatus.report("privacy_discovery", "FAILED", String.valueOf(error));
             XposedBridge.log("HushLSP Privacy: reporter discovery unavailable: " + error);
+        }
+    }
+
+    /** Runtime discovery port of HushFeed's "Hide read receipts" request-body guards. */
+    private static void hookReadReceiptDiscovery(final XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedBridge.hookAllMethods(ClassLoader.class, "loadClass", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    Object result = param.getResult();
+                    if (!(result instanceof Class)) return;
+                    Class<?> type = (Class<?>) result;
+                    if (type.getClassLoader() != lpparam.classLoader) return;
+                    for (Method method : type.getDeclaredMethods()) {
+                        Class<?>[] p = method.getParameterTypes();
+                        boolean longSender = method.getReturnType() == long.class && p.length == 4
+                                && p[0] == int.class
+                                && "com.bytedance.im.core.proto.RequestBody".equals(p[1].getName())
+                                && p[3].isArray() && p[3].getComponentType() == Object.class;
+                        boolean voidSender = method.getReturnType() == void.class && p.length == 5
+                                && p[0] == int.class
+                                && "com.bytedance.im.core.proto.RequestBody".equals(p[1].getName())
+                                && java.util.Map.class.isAssignableFrom(p[3])
+                                && p[4].isArray() && p[4].getComponentType() == Object.class;
+                        if (!longSender && !voidSender) continue;
+                        final String descriptor = method.toGenericString();
+                        if (!READ_RECEIPT_HOOKS.add(descriptor)) continue;
+                        try {
+                            method.setAccessible(true);
+                            XposedBridge.hookMethod(method, new XC_MethodHook() {
+                                @Override protected void beforeHookedMethod(MethodHookParam call) {
+                                    if (!enabled("hush_privacy_hide_read_receipts") || call.args == null
+                                            || call.args.length < 2) return;
+                                    Object body = call.args[1];
+                                    if (body == null) return;
+                                    try {
+                                        java.lang.reflect.Field single = body.getClass().getField("mark_conversation_read_body");
+                                        java.lang.reflect.Field batch = body.getClass().getField("batch_mark_read_body");
+                                        if (single.get(body) == null && batch.get(body) == null) return;
+                                        HushHookStatus.report("hide_read_receipts", "INVOKED",
+                                                "A TikTok IM request containing a conversation-read marker was held back");
+                                        if (longSender) call.setResult(Long.valueOf(0L));
+                                        else call.setResult(null);
+                                    } catch (Throwable shapeChanged) {
+                                        // Unknown request bodies must continue through TikTok unchanged.
+                                    }
+                                }
+                            });
+                            HushHookStatus.report("hide_read_receipts", "MATCHED", descriptor);
+                        } catch (Throwable error) {
+                            READ_RECEIPT_HOOKS.remove(descriptor);
+                            XposedBridge.log("HushLSP read receipt hook failed: " + error);
+                        }
+                    }
+                }
+            });
+            HushHookStatus.report("hide_read_receipts_discovery", "ARMED",
+                    "Watching TikTok classes for the two upstream IM request-sender fingerprints");
+        } catch (Throwable error) {
+            HushHookStatus.report("hide_read_receipts_discovery", "FAILED", String.valueOf(error));
         }
     }
 
