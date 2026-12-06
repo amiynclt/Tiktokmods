@@ -78,7 +78,7 @@ public final class HushFeedSettingsEntry {
                             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
                             title.setTextColor(resolveColor(context,
                                     android.R.attr.textColorPrimary, Color.BLACK));
-                            title.setTypeface(Typeface.DEFAULT, Typeface.MEDIUM);
+                            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                             row.addView(title, new LinearLayout.LayoutParams(0,
                                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
