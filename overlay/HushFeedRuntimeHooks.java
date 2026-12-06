@@ -79,7 +79,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!TARGET.equals(lpparam.packageName)) return;
         HushHookStatus.report("module", "LOADED", "HushLSP entry point received TikTok load-package event");
-        hookTikTokSettingsEntry();
+        HushFeedSettingsEntry.install(lpparam.classLoader);
         hookTransitions();
         hookShortcutPublishing();
         hookShortcutCleanup();
@@ -105,38 +105,6 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     }
 
 
-    private static void hookTikTokSettingsEntry() {
-        try {
-            XposedBridge.hookAllMethods(Activity.class, "onResume", new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
-                    Activity activity = (Activity) param.thisObject;
-                    if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-                    if (!TARGET.equals(activity.getPackageName())) return;
-                    try {
-                        android.view.ViewGroup decor = (android.view.ViewGroup) activity.getWindow().getDecorView();
-                        if (decor.findViewWithTag("io.hushlsp.tiktok.entry") != null) return;
-                        android.widget.TextView entry = new android.widget.TextView(activity);
-                        entry.setTag("io.hushlsp.tiktok.entry"); entry.setText("H");
-                        entry.setTextColor(android.graphics.Color.WHITE); entry.setTextSize(16);
-                        entry.setGravity(android.view.Gravity.CENTER); entry.setTypeface(null, android.graphics.Typeface.BOLD);
-                        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
-                        shape.setShape(android.graphics.drawable.GradientDrawable.OVAL); shape.setColor(android.graphics.Color.rgb(20,170,150));
-                        shape.setStroke((int)(activity.getResources().getDisplayMetrics().density), android.graphics.Color.WHITE);
-                        entry.setBackground(shape);
-                        int size=(int)(42*activity.getResources().getDisplayMetrics().density);
-                        android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(size,size,android.view.Gravity.RIGHT|android.view.Gravity.CENTER_VERTICAL);
-                        lp.rightMargin=(int)(10*activity.getResources().getDisplayMetrics().density); entry.setElevation(12f);
-                        entry.setOnClickListener(v -> {
-                            try { Intent open=new Intent(); open.setClassName("io.hushlsp","io.hushlsp.HushFeedCatalogActivity"); open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); activity.startActivity(open); }
-                            catch(Throwable error){ XposedBridge.log("HushLSP settings launch failed: "+error); HushHookStatus.report("settings_entry","FAILED",String.valueOf(error)); }
-                        });
-                        decor.addView(entry,lp); HushHookStatus.report("settings_entry","INVOKED","Settings shortcut attached inside TikTok");
-                    } catch(Throwable error){ XposedBridge.log("HushLSP entry injection failed: "+error); HushHookStatus.report("settings_entry","FAILED",String.valueOf(error)); }
-                }
-            });
-            HushHookStatus.report("settings_entry","REGISTERED","TikTok Activity onResume hook installed");
-        } catch(Throwable error){ HushHookStatus.report("settings_entry","FAILED",String.valueOf(error)); XposedBridge.log("HushLSP entry hook unavailable: "+error); }
-    }
     /**
      * Runtime equivalent for Android's Activity screen-capture callback API.
      * HushFeed disables TikTok's registration calls at patch time; here we suppress those
