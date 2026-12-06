@@ -60,6 +60,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     private static volatile ClassLoader targetLoader;
     private static final Set<String> PHOTO_JOB_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> PHOTO_VIDEO_HOOKS = Collections.synchronizedSet(new HashSet<String>());
+    private static final Set<String> COMMENT_WATERMARK_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> PRIVACY_REPORTER_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> STORY_COMPONENT_HOOKS = Collections.synchronizedSet(new HashSet<String>());
     private static final Set<String> AVATAR_HOOKS = Collections.synchronizedSet(new HashSet<String>());
@@ -284,6 +285,29 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
             PHOTO_VIDEO_HOOKS.remove(key);
             HushHookStatus.report("photo_video_conversion", "FAILED", String.valueOf(error));
             XposedBridge.log("HushLSP Downloads: Photo Mode video-choice hook failed: " + error);
+        }
+    }
+
+    /** Suppresses only the uniquely fingerprinted comment-image logo drawing method. */
+    static void hookCommentImageWatermarkMethod(final Method method) {
+        final String key = method.toGenericString();
+        if (!COMMENT_WATERMARK_HOOKS.add(key)) return;
+        try {
+            XposedBridge.hookMethod(method, new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam call) {
+                    if (!enabled(KEY_DOWNLOAD_NO_WATERMARK)) return;
+                    HushHookStatus.report("comment_image_watermark", "INVOKED",
+                            "TikTok comment-image [tiktok_logo] drawing method invoked");
+                    call.setResult(null);
+                }
+            });
+            HushHookStatus.report("comment_image_watermark", "MATCHED",
+                    method.getDeclaringClass().getName() + " comment-image watermark method hooked");
+            XposedBridge.log("HushLSP Downloads: comment-image watermark hook installed " + key);
+        } catch (Throwable error) {
+            COMMENT_WATERMARK_HOOKS.remove(key);
+            HushHookStatus.report("comment_image_watermark", "FAILED", String.valueOf(error));
+            XposedBridge.log("HushLSP Downloads: comment-image watermark hook failed: " + error);
         }
     }
 
