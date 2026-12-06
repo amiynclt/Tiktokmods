@@ -223,6 +223,14 @@ public final class HushStoryDownload {
 
     public static void save(Object aweme, Context context) {
         if (aweme == null || context == null) return;
+        // HushFeed treats a story photo post as a photo save, not as a missing-video error.
+        if (invoke(aweme, "getPhotoModeImageInfo") != null) {
+            if (HushPhotoDownload.saveStoryPhotos(aweme)) return;
+            Toast.makeText(context, "This story's photos could not be queued for saving",
+                    Toast.LENGTH_LONG).show();
+            HushHookStatus.report("story_save", "FAILED", "Story photo save could not be queued");
+            return;
+        }
         Object video = invoke(aweme, "getVideo");
         List<String> addresses = new ArrayList<String>();
         addUrls(addresses, invoke(video, "getDownloadNoWatermarkAddr"));
