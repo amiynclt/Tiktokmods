@@ -225,7 +225,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
     }
 
     /** Hook the exact HushFeed avatar long-press method resolved by DexKit fingerprints. */
-    static void hookProfileAvatarMethod(final Method method) {
+    static void hookProfileAvatarMethod(final Method method, final java.lang.reflect.Field captureField) {
         final String key = method.toGenericString();
         if (!AVATAR_HOOKS.add(key)) return;
         try {
@@ -233,11 +233,23 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                 @Override protected void beforeHookedMethod(MethodHookParam call) {
                     if (!enabled("hush_download_save_profile_picture")) return;
                     Object listener = java.lang.reflect.Modifier.isStatic(method.getModifiers())
-                            ? call.args[0] : call.thisObject;
+                            ? (call.args.length > 0 ? call.args[0] : null) : call.thisObject;
                     Object candidate = call.args.length == 0 ? null : call.args[call.args.length - 1];
-                    if (!(candidate instanceof View)) return;
+                    if (!(candidate instanceof View) || listener == null) return;
+                    Object captured = null;
+                    try {
+                        captureField.setAccessible(true);
+                        captured = captureField.get(listener);
+                    } catch (Throwable captureError) {
+                        XposedBridge.log("HushLSP avatar captured-object read failed: " + captureError);
+                    }
+                    if (captured == null) {
+                        HushHookStatus.report("profile_avatar", "NO_MATCH",
+                                "The upstream avatar listener's captured object could not be read");
+                        return;
+                    }
                     HushHookStatus.report("profile_avatar", "INVOKED", "HushFeed avatar long-press handler invoked");
-                    if (HushProfilePictureDownload.onLongPress(listener, (View) candidate)) call.setResult(null);
+                    if (HushProfilePictureDownload.onLongPress(captured, (View) candidate)) call.setResult(null);
                 }
             });
             HushHookStatus.report("profile_avatar", "MATCHED", method.getDeclaringClass().getName() + " avatar long-press method hooked");
