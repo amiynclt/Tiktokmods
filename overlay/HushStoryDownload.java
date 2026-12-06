@@ -6,82 +6,291 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
 import android.view.View;
+import android.view.ViewParent;
 import android.widget.Toast;
+
 import de.robv.android.xposed.XSharedPreferences;
 import de.robv.android.xposed.XposedBridge;
+
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.lang.reflect.Method;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Runtime story saver for video stories. */
+/**
+ * Runtime story-save port.
+ *
+ * The important part of HushFeed's story binding contract is that the outer play-area can bind
+ * neighbouring stories before the visible child receives its long press. Resolve the story from
+ * TikTok's own LongPressMonitorAbility -> VideoItemParams chain first; use the play-area binding
+ * only as a conservative fallback.
+ */
 public final class HushStoryDownload {
     private static final String PREFS = "io.hushlsp_preferences";
+    private static final String MONITOR_ABILITY =
+            "com.ss.android.ugc.aweme.feed.collection.sub.ability.LongPressMonitorAbility";
+    private static final String CELL_PARAMS = "com.ss.android.ugc.aweme.feed.model.VideoItemParams";
+    private static final int PARAMS_DEPTH = 2;
+
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
-    private static final java.util.Map<Object,Object> STORIES = new java.util.WeakHashMap<Object,Object>();
+    private static final Map<Object,Object> STORIES = new WeakHashMap<Object,Object>();
+    private static final Map<View, java.lang.ref.WeakReference<Object>> OWNERS =
+            Collections.synchronizedMap(new WeakHashMap<View, java.lang.ref.WeakReference<Object>>());
+    private static final Map<View,Boolean> TAKEN =
+            Collections.synchronizedMap(new WeakHashMap<View,Boolean>());
     private static volatile Context app;
+
     private HushStoryDownload() {}
-    public static void init(Context c) { app = c.getApplicationContext(); }
+    public static void init(Context c) { if (c != null) app = c.getApplicationContext(); }
+
     private static boolean enabled() {
-        try { XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREFS); p.reload(); return p.getBoolean("hush_download_save_story", false); }
-        catch (Throwable ignored) { return false; }
+        try {
+            XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREFS);
+            p.reload();
+            return p.getBoolean("hush_download_save_story", false);
+        } catch (Throwable ignored) { return false; }
     }
+
     public static void recordStory(Object component, int position, Object aweme) {
-        if (component != null && aweme != null) synchronized (STORIES) { STORIES.put(component, aweme); }
+        if (component == null || aweme == null) return;
+        synchronized (STORIES) { STORIES.put(component, aweme); }
     }
+
     public static void attachPlayArea(Object component, View view) {
-        if (component == null || view == null || !enabled()) return;
-        view.setOnLongClickListener(anchor -> {
-            if (!enabled()) return false;
-            Object model;
-            synchronized (STORIES) { model = STORIES.get(component); }
-            if (model == null) { Toast.makeText(anchor.getContext(), "Reopen the story and try again", Toast.LENGTH_SHORT).show(); return true; }
-            save(model, anchor.getContext()); return true;
-        });
+        if (component == null || view == null) return;
+        try {
+            if (!enabled()) {
+                if (TAKEN.remove(view) != null) view.setOnLongClickListener(null);
+                OWNERS.remove(view);
+                return;
+            }
+            OWNERS.put(view, new java.lang.ref.WeakReference<Object>(component));
+            if (Boolean.TRUE.equals(TAKEN.get(view))) return;
+            TAKEN.put(view, Boolean.TRUE);
+            view.setOnLongClickListener(anchor -> {
+                if (!enabled()) return false;
+                Object model = heldStory(anchor);
+                if (model == null) model = storyFor(anchor);
+                if (model == null) {
+                    Toast.makeText(anchor.getContext(),
+                            "Could not identify this story. Reopen it and try again.",
+                            Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+                save(model, anchor.getContext());
+                return true;
+            });
+            HushHookStatus.report("story_save", "ARMED",
+                    "HushFeed story long-press listener attached with native story-owner lookup");
+        } catch (Throwable error) {
+            XposedBridge.log("HushLSP story listener attach failed: " + error);
+            HushHookStatus.report("story_save", "FAILED", String.valueOf(error));
+        }
     }
+
+    /** Resolve the item the pressed story cell is actually showing, not the last page prebound. */
+    private static Object heldStory(View view) {
+        Object monitor = null;
+        for (Object value : fieldValues(view)) {
+            if (implementsNamed(value.getClass(), MONITOR_ABILITY)) {
+                monitor = value;
+                break;
+            }
+        }
+        if (monitor == null) return null;
+        Object params = boundParams(monitor);
+        return params == null ? null : invoke(params, "getAweme");
+    }
+
+    private static Object boundParams(Object monitor) {
+        Set<Object> seen = Collections.newSetFromMap(new java.util.IdentityHashMap<Object,Boolean>());
+        seen.add(monitor);
+        List<Object> level = Collections.singletonList(monitor);
+        for (int depth = 0; depth < PARAMS_DEPTH && !level.isEmpty(); depth++) {
+            List<Object> next = new ArrayList<Object>();
+            Object found = null;
+            Object story = null;
+            for (Object holder : level) {
+                for (Object value : fieldValues(holder)) {
+                    if (!seen.add(value)) continue;
+                    if (CELL_PARAMS.equals(value.getClass().getName())) {
+                        Object aweme = invoke(value, "getAweme");
+                        if (found != null && aweme != story) return null;
+                        found = value;
+                        story = aweme;
+                    } else if (isTikTokObject(value)) {
+                        next.add(value);
+                    }
+                }
+            }
+            if (found != null) return found;
+            level = next;
+        }
+        return null;
+    }
+
+    private static List<Object> fieldValues(Object target) {
+        List<Object> values = new ArrayList<Object>();
+        if (target == null) return values;
+        for (Class<?> type = target.getClass(); type != null && !platformClass(type); type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(target);
+                    if (value != null) values.add(value);
+                } catch (Throwable ignored) {}
+            }
+        }
+        return values;
+    }
+
+    private static boolean implementsNamed(Class<?> type, String wanted) {
+        for (Class<?> at = type; at != null; at = at.getSuperclass()) {
+            for (Class<?> iface : at.getInterfaces()) if (wanted.equals(iface.getName())) return true;
+        }
+        return false;
+    }
+
+    private static boolean isTikTokObject(Object value) {
+        if (value == null || value instanceof View || value.getClass().isArray()) return false;
+        String name = value.getClass().getName();
+        return name.startsWith("X.") || name.startsWith("com.ss.") || name.startsWith("com.bytedance.");
+    }
+
+    private static boolean platformClass(Class<?> type) {
+        String name = type.getName();
+        return name.startsWith("android.") || name.startsWith("androidx.")
+                || name.startsWith("java.") || name.startsWith("kotlin.");
+    }
+
+    private static Object storyFor(View view) {
+        Object component = null;
+        for (View at = view; at != null; ) {
+            java.lang.ref.WeakReference<Object> owner = OWNERS.get(at);
+            if (owner != null && owner.get() != null) { component = owner.get(); break; }
+            ViewParent parent = at.getParent();
+            at = parent instanceof View ? (View) parent : null;
+        }
+        if (component == null) return null;
+        synchronized (STORIES) { return STORIES.get(component); }
+    }
+
     public static void save(Object aweme, Context context) {
         if (aweme == null || context == null) return;
         Object video = invoke(aweme, "getVideo");
-        List<String> addresses = urls(invoke(video, "getDownloadNoWatermarkAddr"));
-        if (addresses.isEmpty()) addresses = urls(invoke(video, "getPlayAddr"));
-        if (addresses.isEmpty()) addresses = urls(invoke(video, "getDownloadAddr"));
-        if (addresses.isEmpty()) { Toast.makeText(context, "This story has no downloadable video address", Toast.LENGTH_LONG).show(); return; }
+        List<String> addresses = new ArrayList<String>();
+        addUrls(addresses, invoke(video, "getDownloadNoWatermarkAddr"));
+        addUrls(addresses, invoke(video, "getPlayAddr"));
+        addUrls(addresses, invoke(video, "getDownloadAddr"));
+        if (addresses.isEmpty()) {
+            Toast.makeText(context, "This story has no downloadable video address", Toast.LENGTH_LONG).show();
+            return;
+        }
         String id = value(invoke(aweme, "getAid"));
         String creator = value(invoke(invoke(aweme, "getAuthor"), "getUniqueId"));
-        String name = clean(creator.isEmpty() ? "story" : creator) + "_" + clean(id.isEmpty() ? Long.toString(System.currentTimeMillis()) : id) + "_story.mp4";
-        String url = addresses.get(0); Context target = context.getApplicationContext();
-        WORK.execute(() -> {
-            Uri row = null; boolean complete = false; HttpURLConnection connection = null;
+        String name = clean(creator.isEmpty() ? "story" : creator) + "_"
+                + clean(id.isEmpty() ? Long.toString(System.currentTimeMillis()) : id) + "_story.mp4";
+        final Context target = context.getApplicationContext();
+        final List<String> sources = new ArrayList<String>(addresses);
+        WORK.execute(() -> saveFromSources(target, name, sources));
+    }
+
+    private static void saveFromSources(Context target, String name, List<String> sources) {
+        for (String source : sources) {
+            Uri row = null;
+            HttpURLConnection connection = null;
+            boolean complete = false;
             try {
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                 values.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
-                if (Build.VERSION.SDK_INT >= 29) { values.put(MediaStore.MediaColumns.RELATIVE_PATH, "DCIM/TikTok/"); values.put(MediaStore.MediaColumns.IS_PENDING, 1); }
-                Uri collection = Build.VERSION.SDK_INT >= 29 ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) : MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, "DCIM/TikTok/");
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                }
+                Uri collection = Build.VERSION.SDK_INT >= 29
+                        ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                        : MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
                 row = target.getContentResolver().insert(collection, values);
                 if (row == null) throw new IllegalStateException("MediaStore refused story file");
-                connection = (HttpURLConnection) new URL(url).openConnection();
-                connection.setConnectTimeout(15000); connection.setReadTimeout(45000); connection.setRequestProperty("User-Agent", "Mozilla/5.0");
-                int status = connection.getResponseCode(); if (status < 200 || status >= 300) throw new java.io.IOException("HTTP " + status);
-                try (InputStream in = connection.getInputStream(); OutputStream out = target.getContentResolver().openOutputStream(row, "w")) {
+                connection = (HttpURLConnection) new URL(source).openConnection();
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(45000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0");
+                connection.setRequestProperty("Accept", "*/*");
+                int status = connection.getResponseCode();
+                if (status < 200 || status >= 300) throw new java.io.IOException("HTTP " + status);
+                try (InputStream in = connection.getInputStream();
+                     OutputStream out = target.getContentResolver().openOutputStream(row, "w")) {
                     if (out == null) throw new java.io.IOException("No output stream");
-                    byte[] buffer = new byte[32768]; int n; long total = 0;
-                    while ((n = in.read(buffer)) != -1) { total += n; if (total > 500L*1024L*1024L) throw new java.io.IOException("Story exceeds 500 MB"); out.write(buffer,0,n); }
+                    byte[] buffer = new byte[32768];
+                    int n;
+                    long total = 0;
+                    while ((n = in.read(buffer)) != -1) {
+                        total += n;
+                        if (total > 500L * 1024L * 1024L) throw new java.io.IOException("Story exceeds 500 MB");
+                        out.write(buffer, 0, n);
+                    }
                     if (total == 0) throw new java.io.IOException("Empty story response");
                 }
-                if (Build.VERSION.SDK_INT >= 29) { ContentValues publish = new ContentValues(); publish.put(MediaStore.MediaColumns.IS_PENDING,0); target.getContentResolver().update(row,publish,null,null); }
-                complete = true; Toast.makeText(target,"Story saved to DCIM/TikTok",Toast.LENGTH_LONG).show();
-            } catch (Throwable e) { XposedBridge.log("HushLSP story save failed: "+e); Toast.makeText(target,"Story could not be saved",Toast.LENGTH_LONG).show(); }
-            finally { if (connection != null) connection.disconnect(); if (!complete && row != null) try { target.getContentResolver().delete(row,null,null); } catch (Throwable ignored) {} }
-        });
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues publish = new ContentValues();
+                    publish.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    target.getContentResolver().update(row, publish, null, null);
+                }
+                complete = true;
+                Toast.makeText(target, "Story saved to DCIM/TikTok", Toast.LENGTH_LONG).show();
+                HushHookStatus.report("story_save", "SAVED", "Story media written to DCIM/TikTok");
+                return;
+            } catch (Throwable error) {
+                XposedBridge.log("HushLSP story source failed: " + error);
+            } finally {
+                if (connection != null) connection.disconnect();
+                if (!complete && row != null) {
+                    try { target.getContentResolver().delete(row, null, null); }
+                    catch (Throwable ignored) {}
+                }
+            }
+        }
+        Toast.makeText(target, "Story could not be saved. TikTok did not provide a usable source.", Toast.LENGTH_LONG).show();
+        HushHookStatus.report("story_save", "FAILED", "All available TikTok story video sources failed");
     }
-    private static Object invoke(Object o,String n) { if(o==null)return null; try { Method m=o.getClass().getMethod(n); m.setAccessible(true); return m.invoke(o); } catch(Throwable ignored){return null;} }
-    private static List<String> urls(Object o) { List<String> out=new ArrayList<>(); Object v=invoke(o,"getUrlList"); if(v instanceof Iterable) for(Object x:(Iterable<?>)v) if(x instanceof String && (((String)x).startsWith("https://")||((String)x).startsWith("http://"))) out.add((String)x); return out; }
-    private static String value(Object o) { return o==null?"":String.valueOf(o); }
-    private static String clean(String s) { return s.replaceAll("[^A-Za-z0-9._-]+","_").replaceAll("^_+|_+$",""); }
+
+    private static void addUrls(List<String> out, Object model) {
+        Object raw = invoke(model, "getUrlList");
+        if (raw instanceof Iterable) {
+            for (Object item : (Iterable<?>) raw) {
+                if (!(item instanceof String)) continue;
+                String url = (String) item;
+                if ((url.startsWith("https://") || url.startsWith("http://")) && !out.contains(url)) out.add(url);
+            }
+        }
+    }
+
+    private static Object invoke(Object object, String name) {
+        if (object == null) return null;
+        try {
+            Method method = object.getClass().getMethod(name);
+            method.setAccessible(true);
+            return method.invoke(object);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    private static String value(Object object) { return object == null ? "" : String.valueOf(object); }
+    private static String clean(String value) {
+        return value.replaceAll("[^A-Za-z0-9._-]+", "_").replaceAll("^_+|_+$", "");
+    }
 }
