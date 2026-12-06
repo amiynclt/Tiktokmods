@@ -375,12 +375,14 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     final boolean hidePhotos = enabled("hush_feed_hide_photos");
                     final boolean hideShop = enabled("hush_feed_hide_shop");
                     final boolean blockKeywords = enabled("hush_feed_block_keywords");
-                    if (!(hideAds || hideLive || hideStories || hidePhotos || hideShop || blockKeywords)) return;
+                    final boolean blockSounds = enabled("hush_feed_block_sounds");
+                    if (!(hideAds || hideLive || hideStories || hidePhotos || hideShop || blockKeywords || blockSounds)) return;
                     Object value = param.getResult();
                     if (!(value instanceof List)) return;
                     List<?> source = (List<?>) value;
                     if (source.isEmpty()) return;
                     String keywordRules = "";
+                    String soundIds = "", soundNames = "";
                     if (blockKeywords) {
                         try {
                             XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREF_FILE);
@@ -388,8 +390,11 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                             keywordRules = p.getString("hush_feed_blocked_caption_words", "");
                         } catch (Throwable ignored) {}
                     }
+                    if (blockSounds) {
+                        try { XSharedPreferences p = new XSharedPreferences("io.hushlsp", PREF_FILE); p.reload(); soundIds = p.getString("hush_feed_blocked_sound_ids", ""); soundNames = p.getString("hush_feed_blocked_sound_names", ""); } catch (Throwable ignored) {}
+                    }
                     java.util.ArrayList<Object> kept = new java.util.ArrayList<Object>(source.size());
-                    int removedAds = 0, removedLive = 0, removedStories = 0, removedPhotos = 0, removedShop = 0, removedKeywords = 0;
+                    int removedAds = 0, removedLive = 0, removedStories = 0, removedPhotos = 0, removedShop = 0, removedKeywords = 0, removedSounds = 0;
                     for (Object item : source) {
                         if (item == null) { kept.add(null); continue; }
                         boolean filtered = false;
@@ -399,9 +404,10 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                         else if (hidePhotos && isFeedPhotoPost(item)) { removedPhotos++; filtered = true; }
                         else if (hideShop && isFeedShopItem(item)) { removedShop++; filtered = true; }
                         else if (blockKeywords && matchesBlockedCaption(item, keywordRules)) { removedKeywords++; filtered = true; }
+                        else if (blockSounds && matchesBlockedSound(item, soundIds, soundNames)) { removedSounds++; filtered = true; }
                         if (!filtered) kept.add(item);
                     }
-                    int removed = removedAds + removedLive + removedStories + removedPhotos + removedShop + removedKeywords;
+                    int removed = removedAds + removedLive + removedStories + removedPhotos + removedShop + removedKeywords + removedSounds;
                     if (removed > 0) {
                         param.setResult(kept);
                         if (removedAds > 0) HushHookStatus.report("feed_hide_ads", "INVOKED", "Removed " + removedAds + " ad/promotion item(s)");
@@ -410,11 +416,17 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                         if (removedPhotos > 0) HushHookStatus.report("feed_hide_photos", "INVOKED", "Removed " + removedPhotos + " photo post(s)");
                         if (removedShop > 0) HushHookStatus.report("feed_hide_shop", "INVOKED", "Removed " + removedShop + " Shop item(s)");
                         if (removedKeywords > 0) HushHookStatus.report("feed_block_keywords", "INVOKED", "Removed " + removedKeywords + " caption keyword match(es)");
+                        if (removedSounds > 0) HushHookStatus.report("feed_block_sounds", "INVOKED", "Removed " + removedSounds + " blocked-sound item(s)");
                     }
                 }
             });
-            HushHookStatus.report("feed_hide_ads", "MATCHED",
-                    "Hooked FeedItemList.getItems() as the late feed-list boundary");
+            HushHookStatus.report("feed_hide_ads", "MATCHED", "FeedItemList.getItems() filter boundary hooked");
+            HushHookStatus.report("feed_hide_live", "MATCHED", "FeedItemList.getItems() filter boundary hooked");
+            HushHookStatus.report("feed_hide_stories", "MATCHED", "FeedItemList.getItems() filter boundary hooked");
+            HushHookStatus.report("feed_hide_photos", "MATCHED", "FeedItemList.getItems() filter boundary hooked");
+            HushHookStatus.report("feed_hide_shop", "MATCHED", "FeedItemList.getItems() filter boundary hooked");
+            HushHookStatus.report("feed_block_keywords", "MATCHED", "FeedItemList.getItems() filter boundary hooked");
+            HushHookStatus.report("feed_block_sounds", "MATCHED", "FeedItemList.getItems() filter boundary hooked");
             XposedBridge.log("HushLSP Feed: explicit ad filter hook installed");
         } catch (Throwable error) {
             HushHookStatus.report("feed_hide_ads", "FAILED", String.valueOf(error));
@@ -448,6 +460,27 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                 if (impl instanceof Number && ((Number) impl).intValue() == 2
                         && awemeType instanceof Number && ((Number) awemeType).intValue() == 105) return true;
             }
+        }
+        return false;
+    }
+
+    private static boolean matchesBlockedSound(Object item, String ids, String names) {
+        Object music = feedObject(item, "getMusic", "music");
+        if (music == null) return false;
+        Object id = feedObject(music, "getId", "id");
+        Object title = feedObject(music, "getTitle", "title");
+        String idText = id == null ? "" : String.valueOf(id).trim();
+        String titleText = title == null ? "" : String.valueOf(title).toLowerCase(java.util.Locale.ROOT);
+        if (!idText.isEmpty() && containsRule(ids, idText, false)) return true;
+        return !titleText.isEmpty() && containsRule(names, titleText, true);
+    }
+
+    private static boolean containsRule(String stored, String value, boolean substring) {
+        if (stored == null || stored.trim().isEmpty()) return false;
+        for (String entry : stored.split("[,\\n]")) {
+            String rule = entry.trim().toLowerCase(java.util.Locale.ROOT);
+            if (rule.isEmpty()) continue;
+            if (substring ? value.contains(rule) : value.equals(rule)) return true;
         }
         return false;
     }
