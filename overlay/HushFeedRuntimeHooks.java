@@ -378,8 +378,12 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                     int removed = 0;
                     for (Object item : source) {
                         if (item == null) { kept.add(null); continue; }
-                        boolean ad = isFeedAdCandidate(item);
-                        if (ad) removed++; else kept.add(item);
+                        boolean filtered = isFeedAdCandidate(item)
+                                || (enabled("hush_feed_hide_live") && isFeedLive(item))
+                                || (enabled("hush_feed_hide_stories") && feedBoolean(item, "getIsTikTokStory"))
+                                || (enabled("hush_feed_hide_photos") && isFeedPhotoPost(item))
+                                || (enabled("hush_feed_hide_shop") && isFeedShopItem(item));
+                        if (filtered) removed++; else kept.add(item);
                     }
                     if (removed > 0) {
                         param.setResult(kept);
@@ -424,6 +428,30 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
                         && awemeType instanceof Number && ((Number) awemeType).intValue() == 105) return true;
             }
         }
+        return false;
+    }
+
+    private static boolean isFeedLive(Object item) {
+        Object liveId = feedObject(item, "getLiveId", "liveId");
+        if (liveId instanceof Number && ((Number) liveId).longValue() > 0) return true;
+        if (feedBoolean(item, "isLiveReplay")) return true;
+        Object liveType = feedObject(item, "getLiveType", "liveType");
+        if (liveType instanceof String && !((String) liveType).isEmpty()) return true;
+        Object awemeType = feedObject(item, "getAwemeType", "awemeType");
+        return awemeType instanceof Number && ((Number) awemeType).intValue() == 101;
+    }
+
+    private static boolean isFeedPhotoPost(Object item) {
+        Object images = feedObject(item, "getImageInfos", "imageInfos");
+        if (images instanceof List && !((List<?>) images).isEmpty()) return true;
+        return feedObject(item, "getPhotoModeImageInfo", "photoModeImageInfo") != null
+                || feedObject(item, "getPhotoModeTextInfo", "photoModeTextInfo") != null;
+    }
+
+    private static boolean isFeedShopItem(Object item) {
+        Object shareUrl = feedObject(item, "getShareUrl", "shareUrl");
+        if (shareUrl instanceof String && ((String) shareUrl).contains("placeholder_product_id")) return true;
+        if (feedBoolean(item, "isLiveHasProduct")) return true;
         return false;
     }
 
