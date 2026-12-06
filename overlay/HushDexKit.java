@@ -51,6 +51,7 @@ public final class HushDexKit {
                     matches++;
                 }
                 discoverAvatarHandlers(bridge, targetLoader);
+                discoverPhotoVideoConversion(bridge, targetLoader);
                 XposedBridge.log("HushLSP DexKit: photo-save fingerprint candidates=" + matches);
                 if (matches == 1 && resolved != null) {
                     HushFeedRuntimeHooks.hookPhotoSaveMethod(resolved);
@@ -128,6 +129,43 @@ public final class HushDexKit {
         } catch (Throwable error) {
             XposedBridge.log("HushLSP DexKit: avatar fingerprint discovery failed: " + error);
             HushHookStatus.report("profile_avatar_discovery", "FAILED", String.valueOf(error));
+        }
+    }
+
+    /** Runtime fingerprint port of HushFeed's PhotoVideoConversionFingerprint. */
+    private static void discoverPhotoVideoConversion(DexKitBridge bridge, ClassLoader loader) {
+        try {
+            MethodMatcher fingerprint = MethodMatcher.create()
+                    .modifiers(Modifier.STATIC).returnType("void").paramCount(3)
+                    .usingStrings("photo_mode_save_image_as_video",
+                            "photo_mode_save_live_photo_as_video",
+                            "saveImageAsVideo start aid=");
+            java.util.List<?> rows = bridge.findMethod(FindMethod.create().matcher(fingerprint));
+            java.util.List<Method> matches = new java.util.ArrayList<Method>();
+            for (Object data : rows) {
+                Method method = (Method) data.getClass()
+                        .getMethod("getMethodInstance", ClassLoader.class).invoke(data, loader);
+                Class<?>[] p = method.getParameterTypes();
+                if (!Modifier.isStatic(method.getModifiers()) || method.getReturnType() != void.class
+                        || p.length != 3
+                        || !"com.ss.android.ugc.aweme.feed.model.Aweme".equals(p[0].getName())
+                        || p[1] != String.class
+                        || !"kotlin.jvm.functions.Function1".equals(p[2].getName())) continue;
+                matches.add(method);
+            }
+            if (matches.size() == 1) {
+                HushFeedRuntimeHooks.hookPhotoVideoConversionMethod(matches.get(0));
+                HushHookStatus.report("photo_video_conversion_discovery", "MATCHED",
+                        "Resolved the exact upstream Photo Mode video-choice fingerprint");
+            } else {
+                HushHookStatus.report("photo_video_conversion_discovery",
+                        matches.isEmpty() ? "NO_MATCH" : "AMBIGUOUS",
+                        "Expected one Photo Mode conversion method; found " + matches.size());
+            }
+            XposedBridge.log("HushLSP DexKit: Photo Mode conversion fingerprint matches=" + matches.size());
+        } catch (Throwable error) {
+            XposedBridge.log("HushLSP DexKit: Photo Mode conversion discovery failed: " + error);
+            HushHookStatus.report("photo_video_conversion_discovery", "FAILED", String.valueOf(error));
         }
     }
 
