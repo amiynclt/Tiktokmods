@@ -92,6 +92,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookAdvertisingId();
         hookAllowScreenCapture();
         hookDisableScreenCaptureDetection();
+        hookTurnOffHaptics();
         hookDuetAndStitch();
         hookPhotoSaveJobDiscovery(lpparam);
         hookApplicationAttach(lpparam);
@@ -139,6 +140,37 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
      * HushFeed disables TikTok's registration calls at patch time; here we suppress those
      * registrations in TikTok's process without touching Android's consent or recording APIs.
      */
+    /** Runtime counterpart of HushFeed's "Turn off haptics" patch.
+     * Suppresses TikTok's direct View and unpatterned Vibrator calls only; notification
+     * patterns and keyboard/system haptics are deliberately untouched.
+     */
+    private static void hookTurnOffHaptics() {
+        final String key = "hush_interaction_turn_off_haptics";
+        try {
+            XposedBridge.hookAllMethods(View.class, "performHapticFeedback", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!enabled(key)) return;
+                    HushHookStatus.report("turn_off_haptics", "INVOKED", "TikTok called View.performHapticFeedback");
+                    param.setResult(Boolean.FALSE);
+                }
+            });
+            XposedBridge.hookAllMethods(android.os.Vibrator.class, "vibrate", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!enabled(key) || param.args == null || param.args.length == 0) return;
+                    // Preserve patterned vibration used by alerts: vibrate(long[], repeat).
+                    if (param.args[0] instanceof long[]) return;
+                    HushHookStatus.report("turn_off_haptics", "INVOKED", "TikTok called an unpatterned Vibrator.vibrate overload");
+                    param.setResult(null);
+                }
+            });
+            HushHookStatus.report("turn_off_haptics", "REGISTERED",
+                    "View haptic feedback and unpatterned Vibrator calls are intercepted in TikTok");
+        } catch (Throwable error) {
+            HushHookStatus.report("turn_off_haptics", "FAILED", String.valueOf(error));
+            XposedBridge.log("HushLSP Turn off haptics hook failed: " + error);
+        }
+    }
+
     private static void hookDisableScreenCaptureDetection() {
         try {
             XposedBridge.hookAllMethods(Activity.class, "registerScreenCaptureCallback", new XC_MethodHook() {
