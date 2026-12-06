@@ -44,7 +44,17 @@ public final class HushPhotoDownload {
     }
 
     public static boolean startPhotoJob(Object aweme, Object indices, boolean livePhoto) {
-        if (aweme == null || app == null || !enabled("hush_download_original_photos")) return false;
+        return startPhotoJob(aweme, indices, livePhoto, false);
+    }
+
+    /** Story saves own the gesture, so their photo save must not depend on the photo-post toggle. */
+    public static boolean saveStoryPhotos(Object aweme) {
+        return startPhotoJob(aweme, null, false, true);
+    }
+
+    private static boolean startPhotoJob(Object aweme, Object indices, boolean livePhoto, boolean force) {
+        if (aweme == null || app == null
+                || (!force && !enabled("hush_download_original_photos"))) return false;
         if (enabled("hush_download_unmetered_only") && !isUnmetered(app)) return false;
         if (Build.VERSION.SDK_INT < 29 && app.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
