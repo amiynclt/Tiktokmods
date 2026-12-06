@@ -4,7 +4,7 @@ import os, shutil, xml.etree.ElementTree as ET
 
 root=Path(os.environ["PROJECT_DIR"]); app=root/"app"
 java=app/"src/main/java/io/hushlsp"; java.mkdir(parents=True,exist_ok=True)
-for name in ("HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushPhotoDownload.java","HushStoryDownload.java","HushRuntimeDex.java","HushDexKit.java","HushHookStatus.java","HushProfilePictureDownload.java"):
+for name in ("HushFeedSettingsEntry.java","HushFeedCatalogActivity.java","HushFeedRuntimeHooks.java","HushPhotoDownload.java","HushStoryDownload.java","HushRuntimeDex.java","HushDexKit.java","HushHookStatus.java","HushProfilePictureDownload.java"):
     shutil.copy2(Path("overlay")/name,java/name)
 
 # Remove the stale generated upstream catalogue from the extracted project.
