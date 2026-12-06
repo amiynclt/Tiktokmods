@@ -8,7 +8,7 @@ import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
-import android.util.Log;
+import android.widget.Toast;
 import org.json.JSONObject;
 import org.json.JSONArray;
 
@@ -88,7 +88,8 @@ public final class HushPhotoDownload {
             final String template = prefString("hush_download_photo_filename_template",
                     "{creator}_{video_id}_{index}");
             QUEUE.execute(() -> {
-                boolean anySaved = false;
+                int savedCount = 0;
+                int failedCount = 0;
                 for (int i = 0; i < work.size(); i++) {
                     boolean saved = false;
                     for (String candidate : work.get(i)) {
@@ -107,15 +108,30 @@ public final class HushPhotoDownload {
                         }
                         if (saved) break;
                     }
-                    if (saved) anySaved = true;
-                    else XposedBridge.log("HushLSP: no available source for selected photo " + (positions.get(i) + 1));
+                    if (saved) savedCount++;
+                    else {
+                        failedCount++;
+                        XposedBridge.log("HushLSP: no available source for selected photo " + (positions.get(i) + 1));
+                    }
                 }
-                if (anySaved && detailsJson != null) {
+                if (savedCount > 0 && detailsJson != null) {
                     if (exportDetailsJson) try { saveDetailsJson(detailsJson, creator, aid, createdAtSeconds, photoPath); }
                     catch (Throwable error) { XposedBridge.log("HushLSP photo details JSON save failed: " + error); }
                     if (exportDetailsText) try { saveDetailsText(detailsJson, creator, aid, createdAtSeconds, photoPath); }
                     catch (Throwable error) { XposedBridge.log("HushLSP photo details text save failed: " + error); }
                 }
+                final int completed = savedCount;
+                final int failed = failedCount;
+                app.getMainExecutor().execute(() -> {
+                    String message = completed == 0
+                            ? "TikTok photos could not be saved"
+                            : failed == 0 ? "Saved " + completed + " original photo(s) to " + photoPath
+                            : "Saved " + completed + " photo(s); " + failed + " failed";
+                    Toast.makeText(app, message, Toast.LENGTH_LONG).show();
+                });
+                HushHookStatus.report("photo_save",
+                        completed == 0 ? "FAILED" : failed == 0 ? "SAVED" : "PARTIAL",
+                        "Original photo job finished: saved=" + completed + ", failed=" + failed);
             });
             return true;
         } catch (Throwable error) {
@@ -155,7 +171,7 @@ public final class HushPhotoDownload {
     private static void saveOne(String url, String aid, String creator, int index, String prefix,
                                 String template, boolean includeDate, long createdAtSeconds) throws Exception {
         Context context = app;
-        if (context == null) return;
+        if (context == null) throw new IllegalStateException("TikTok application context is unavailable");
         long dateMillis = createdAtSeconds > 0L ? createdAtSeconds * 1000L : System.currentTimeMillis();
         String date = includeDate ? new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(dateMillis)) : "";
         String ext = extension(url);
