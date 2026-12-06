@@ -52,6 +52,7 @@ public final class HushDexKit {
                 }
                 discoverAvatarHandlers(bridge, targetLoader);
                 discoverPhotoVideoConversion(bridge, targetLoader);
+                discoverCommentImageWatermark(bridge, targetLoader);
                 XposedBridge.log("HushLSP DexKit: photo-save fingerprint candidates=" + matches);
                 if (matches == 1 && resolved != null) {
                     HushFeedRuntimeHooks.hookPhotoSaveMethod(resolved);
@@ -166,6 +167,47 @@ public final class HushDexKit {
         } catch (Throwable error) {
             XposedBridge.log("HushLSP DexKit: Photo Mode conversion discovery failed: " + error);
             HushHookStatus.report("photo_video_conversion_discovery", "FAILED", String.valueOf(error));
+        }
+    }
+
+    /**
+     * Runtime fingerprint for HushFeed's CommentImageWatermarkFingerprint.
+     * The upstream method is identified by the [tiktok_logo] marker and its Canvas bitmap draw.
+     * Ambiguous matches are refused rather than risking ordinary comment-image rendering.
+     */
+    private static void discoverCommentImageWatermark(DexKitBridge bridge, ClassLoader loader) {
+        try {
+            MethodMatcher drawBitmap = MethodMatcher.create()
+                    .declaredClass("android.graphics.Canvas").name("drawBitmap");
+            MethodsMatcher drawsBitmap = MethodsMatcher.create()
+                    .add(drawBitmap).matchType(MatchType.Contains);
+            MethodMatcher fingerprint = MethodMatcher.create()
+                    .returnType("void").paramCount(1)
+                    .usingStrings("[tiktok_logo]")
+                    .invokeMethods(drawsBitmap);
+            java.util.List<?> rows = bridge.findMethod(FindMethod.create().matcher(fingerprint));
+            java.util.List<Method> matches = new java.util.ArrayList<Method>();
+            for (Object data : rows) {
+                Method method = (Method) data.getClass()
+                        .getMethod("getMethodInstance", ClassLoader.class).invoke(data, loader);
+                Class<?>[] p = method.getParameterTypes();
+                if (method.getReturnType() != void.class || p.length != 1
+                        || !android.graphics.Bitmap.class.isAssignableFrom(p[0])) continue;
+                matches.add(method);
+            }
+            if (matches.size() == 1) {
+                HushFeedRuntimeHooks.hookCommentImageWatermarkMethod(matches.get(0));
+                HushHookStatus.report("comment_image_watermark_discovery", "MATCHED",
+                        "Resolved the unique [tiktok_logo] Canvas bitmap-draw method");
+            } else {
+                HushHookStatus.report("comment_image_watermark_discovery",
+                        matches.isEmpty() ? "NO_MATCH" : "AMBIGUOUS",
+                        "Expected one comment-image watermark method; found " + matches.size());
+            }
+            XposedBridge.log("HushLSP DexKit: comment-image watermark fingerprint matches=" + matches.size());
+        } catch (Throwable error) {
+            XposedBridge.log("HushLSP DexKit: comment-image watermark discovery failed: " + error);
+            HushHookStatus.report("comment_image_watermark_discovery", "FAILED", String.valueOf(error));
         }
     }
 
