@@ -122,7 +122,7 @@ public final class HushPhotoDownload {
                 }
                 final int completed = savedCount;
                 final int failed = failedCount;
-                app.getMainExecutor().execute(() -> {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
                     String message = completed == 0
                             ? "TikTok photos could not be saved"
                             : failed == 0 ? "Saved " + completed + " original photo(s) to " + photoPath
