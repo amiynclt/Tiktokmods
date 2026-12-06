@@ -66,7 +66,7 @@ public class HushFeedCatalogActivity extends Activity {
   TextView inbox=txt("ACTIVE RUNTIME PORTS — INBOX",12,ACCENT,true);inbox.setPadding(0,dp(18),0,dp(8));page.addView(inbox);
   addSwitch(page,"Hide read receipts","Suppresses only TikTok IM requests whose request body contains mark_conversation_read_body or batch_mark_read_body. Your local unread badge still clears. If TikTok changes the request shape, the request is sent normally.","hush_privacy_hide_read_receipts");
   TextView feed=txt("ACTIVE RUNTIME PORTS — FEED",12,ACCENT,true);feed.setPadding(0,dp(18),0,dp(8));page.addView(feed);
-  addSwitch(page,"Hide clearly marked ads","Filters FeedItemList entries whose Aweme model explicitly reports isAd or isSoftAd. Commerce disclosure and TikTok's separate preload/search ad routes are not covered yet.","hush_feed_hide_ads");
+  addSwitch(page,"Hide clearly marked ads","Filters FeedItemList entries using TikTok's explicit ad flags, raw-ad metadata, promotional-music flag, pseudo-ad metadata and known Lemon8 insert-card markers. Disclosure-only and separate preload/search ad routes are not covered yet.","hush_feed_hide_ads");
   TextView downloads=txt("ACTIVE RUNTIME PORTS — DOWNLOADS",12,ACCENT,true);downloads.setPadding(0,dp(18),0,dp(8));page.addView(downloads);
   addSwitch(page,"Allow screenshots and Circle to Search","Prevents TikTok windows from applying Android FLAG_SECURE, allowing screenshots and screen capture. Restart TikTok after changing this setting.","hush_download_allow_screen_capture");
   addFolderControls(page);
