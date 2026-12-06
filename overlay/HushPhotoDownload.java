@@ -52,6 +52,20 @@ public final class HushPhotoDownload {
         return startPhotoJob(aweme, null, false, true);
     }
 
+    /**
+     * HushFeed's separate Photo Mode "Download video" interception. When the slideshow-video
+     * option is not implemented/enabled, upstream falls back to saving the original photos.
+     * Live Photo selections stay with TikTok so their video component is never discarded.
+     */
+    public static boolean startImageAsVideo(Object aweme) {
+        if (aweme == null || !enabled("hush_download_original_photos")) return false;
+        Object info = property(aweme, "getPhotoModeImageInfo", "photoModeImageInfo");
+        Object raw = property(info, "getImageList", "imageList");
+        if (!(raw instanceof List)) return false;
+        if (anyChosenIsLive((List<?>) raw, null)) return false;
+        return startPhotoJob(aweme, null, false, true);
+    }
+
     private static boolean startPhotoJob(Object aweme, Object indices, boolean livePhoto, boolean force) {
         if (aweme == null || app == null
                 || (!force && !enabled("hush_download_original_photos"))) return false;
