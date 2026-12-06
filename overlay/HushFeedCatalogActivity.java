@@ -71,6 +71,7 @@ public class HushFeedCatalogActivity extends Activity {
   addSwitch(page,"Hide story posts","Filters TikTok story items from FeedItemList responses. Story tray and profile-ring UI are separate surfaces.","hush_feed_hide_stories");
   addSwitch(page,"Hide photo posts","Filters photo-mode posts identified by imageInfos or photo-mode image/text metadata.","hush_feed_hide_photos");
   addSwitch(page,"Hide TikTok Shop posts","Filters known Shop placeholder posts and LIVE items carrying the isLiveHasProduct flag. Other commerce cards still need dedicated hooks.","hush_feed_hide_shop");
+  addFeedKeywordControls(page);
   TextView downloads=txt("ACTIVE RUNTIME PORTS — DOWNLOADS",12,ACCENT,true);downloads.setPadding(0,dp(18),0,dp(8));page.addView(downloads);
   addSwitch(page,"Allow screenshots and Circle to Search","Prevents TikTok windows from applying Android FLAG_SECURE, allowing screenshots and screen capture. Restart TikTok after changing this setting.","hush_download_allow_screen_capture");
   addFolderControls(page);
@@ -84,6 +85,16 @@ public class HushFeedCatalogActivity extends Activity {
  }
 
 
+ private void addFeedKeywordControls(LinearLayout page){
+  TextView heading=txt("CUSTOM FEED FILTERING",12,ACCENT,true);heading.setPadding(0,dp(18),0,dp(8));page.addView(heading);
+  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(bg(PANEL,14));
+  Switch enabledSwitch=new Switch(this);enabledSwitch.setText("Block caption keywords");enabledSwitch.setTextColor(Color.WHITE);enabledSwitch.setChecked(prefs().getBoolean("hush_feed_block_keywords",false));card.addView(enabledSwitch);
+  TextView description=txt("One phrase per line or separated by commas. Matching is case-insensitive and checks the post caption. HushFeed's advanced quoted AND/NOT syntax and sticker-text matching are not included in this first runtime port.",11,MUTED,false);description.setPadding(0,dp(5),0,dp(8));card.addView(description);
+  EditText words=new EditText(this);words.setTextColor(Color.WHITE);words.setHintTextColor(MUTED);words.setGravity(Gravity.TOP|Gravity.START);words.setMinLines(3);words.setMaxLines(7);words.setHint("e.g. spoiler\\ncrypto scam\\n#giveaway");words.setText(prefs().getString("hush_feed_blocked_caption_words",""));card.addView(words);
+  Button save=new Button(this);save.setText("Save blocked keywords");save.setOnClickListener(v->{String value=words.getText().toString();prefs().edit().putString("hush_feed_blocked_caption_words",value).putBoolean("hush_feed_block_keywords",enabledSwitch.isChecked()).commit();exposePrefsToLsposed();Toast.makeText(this,"Feed keyword rules saved.",Toast.LENGTH_SHORT).show();});card.addView(save);
+  enabledSwitch.setOnCheckedChangeListener((button,checked)->{prefs().edit().putBoolean("hush_feed_block_keywords",checked).commit();exposePrefsToLsposed();});
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);page.addView(card,p);
+ }
  private void addDownloadOptions(LinearLayout page){
   TextView heading=txt("VIDEO DOWNLOAD OPTIONS",12,ACCENT,true);heading.setPadding(0,dp(18),0,dp(8));page.addView(heading);
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(bg(PANEL,14));
