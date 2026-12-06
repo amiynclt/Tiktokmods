@@ -70,7 +70,12 @@ public final class HushDexKit {
     }
 
 
-    /** NexAlloy-style runtime fingerprint port of HushFeed's two avatar long-press handlers. */
+    /**
+     * Runtime counterpart of the three upstream avatar fingerprints:
+     * one own-profile handler (long_press + long_hold_head + photo + video),
+     * one other-profile handler (long_press + long_hold_head, without photo),
+     * both on the same synthetic listener class with exactly one captured object field.
+     */
     private static void discoverAvatarHandlers(DexKitBridge bridge, ClassLoader loader) {
         try {
             MethodMatcher own = MethodMatcher.create().returnType("void").paramCount(1, 2)
@@ -80,26 +85,63 @@ public final class HushDexKit {
                     .not(MethodMatcher.create().usingStrings("photo"));
             java.util.List<?> ownRows = bridge.findMethod(FindMethod.create().matcher(own));
             java.util.List<?> otherRows = bridge.findMethod(FindMethod.create().matcher(other));
-            java.util.Set<String> hooked = new java.util.HashSet<>();
-            int accepted = 0;
-            for (java.util.List<?> rows : java.util.Arrays.asList(ownRows, otherRows)) {
-                for (Object data : rows) {
-                    Method method = (Method) data.getClass().getMethod("getMethodInstance", ClassLoader.class)
-                            .invoke(data, loader);
-                    if (!isAvatarLongPressSignature(method)) continue;
-                    String key = method.toGenericString();
-                    if (!hooked.add(key)) continue;
-                    HushFeedRuntimeHooks.hookProfileAvatarMethod(method);
-                    accepted++;
-                }
+
+            java.util.Map<String, java.util.List<Method>> ownByClass =
+                    new java.util.HashMap<String, java.util.List<Method>>();
+            java.util.Map<String, java.util.List<Method>> otherByClass =
+                    new java.util.HashMap<String, java.util.List<Method>>();
+            for (Object data : ownRows) {
+                Method method = (Method) data.getClass().getMethod("getMethodInstance", ClassLoader.class)
+                        .invoke(data, loader);
+                if (!isAvatarLongPressSignature(method)) continue;
+                ownByClass.computeIfAbsent(method.getDeclaringClass().getName(),
+                        k -> new java.util.ArrayList<Method>()).add(method);
             }
-            XposedBridge.log("HushLSP DexKit: HushFeed avatar long-press fingerprint matches=" + accepted);
-            HushHookStatus.report("profile_avatar_discovery", accepted == 0 ? "NO_MATCH" : "MATCHED",
-                    "HushFeed avatar gesture fingerprints resolved " + accepted + " method(s)");
+            for (Object data : otherRows) {
+                Method method = (Method) data.getClass().getMethod("getMethodInstance", ClassLoader.class)
+                        .invoke(data, loader);
+                if (!isAvatarLongPressSignature(method)) continue;
+                otherByClass.computeIfAbsent(method.getDeclaringClass().getName(),
+                        k -> new java.util.ArrayList<Method>()).add(method);
+            }
+
+            java.util.List<String> acceptedClasses = new java.util.ArrayList<String>();
+            for (String owner : ownByClass.keySet()) {
+                java.util.List<Method> ownMethods = ownByClass.get(owner);
+                java.util.List<Method> otherMethods = otherByClass.get(owner);
+                if (ownMethods == null || ownMethods.size() != 1
+                        || otherMethods == null || otherMethods.size() != 1) continue;
+                Class<?> listenerClass = ownMethods.get(0).getDeclaringClass();
+                java.lang.reflect.Field capture = uniqueCapturedObjectField(listenerClass);
+                if (capture == null) continue;
+                HushFeedRuntimeHooks.hookProfileAvatarMethod(ownMethods.get(0), capture);
+                HushFeedRuntimeHooks.hookProfileAvatarMethod(otherMethods.get(0), capture);
+                acceptedClasses.add(owner);
+            }
+
+            XposedBridge.log("HushLSP DexKit: upstream avatar listener classes resolved="
+                    + acceptedClasses.size());
+            HushHookStatus.report("profile_avatar_discovery",
+                    acceptedClasses.size() == 1 ? "MATCHED" : "NO_MATCH",
+                    "Expected one listener class with one own-profile and one other-profile handler; found "
+                            + acceptedClasses.size());
         } catch (Throwable error) {
             XposedBridge.log("HushLSP DexKit: avatar fingerprint discovery failed: " + error);
             HushHookStatus.report("profile_avatar_discovery", "FAILED", String.valueOf(error));
         }
+    }
+
+    /** Mirrors AdvancedDownloadsPatchKt.avatarCaptureField(): exactly one instance object field. */
+    private static java.lang.reflect.Field uniqueCapturedObjectField(Class<?> type) {
+        java.lang.reflect.Field found = null;
+        for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+            int modifiers = field.getModifiers();
+            if (Modifier.isStatic(modifiers) || field.getType().isPrimitive()
+                    || field.getType().isArray()) continue;
+            if (found != null) return null;
+            found = field;
+        }
+        return found;
     }
 
     private static boolean isAvatarLongPressSignature(Method method) {
