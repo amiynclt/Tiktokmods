@@ -49,6 +49,9 @@ public final class HushStoryDownload {
             Collections.synchronizedMap(new WeakHashMap<View, java.lang.ref.WeakReference<Object>>());
     private static final Map<View,Boolean> TAKEN =
             Collections.synchronizedMap(new WeakHashMap<View,Boolean>());
+    // Keep TikTok's own long-click callback so disabling this feature restores it.
+    private static final Map<View, View.OnLongClickListener> ORIGINAL_LISTENERS =
+            Collections.synchronizedMap(new WeakHashMap<View, View.OnLongClickListener>());
     private static volatile Context app;
 
     private HushStoryDownload() {}
@@ -71,22 +74,26 @@ public final class HushStoryDownload {
         if (component == null || view == null) return;
         try {
             if (!enabled()) {
-                if (TAKEN.remove(view) != null) view.setOnLongClickListener(null);
+                if (TAKEN.remove(view) != null) {
+                    View.OnLongClickListener original = ORIGINAL_LISTENERS.remove(view);
+                    view.setOnLongClickListener(original);
+                }
                 OWNERS.remove(view);
                 return;
             }
             OWNERS.put(view, new java.lang.ref.WeakReference<Object>(component));
             if (Boolean.TRUE.equals(TAKEN.get(view))) return;
+            ORIGINAL_LISTENERS.put(view, getExistingLongClickListener(view));
             TAKEN.put(view, Boolean.TRUE);
             view.setOnLongClickListener(anchor -> {
-                if (!enabled()) return false;
+                if (!enabled()) return callOriginal(anchor);
                 Object model = heldStory(anchor);
                 if (model == null) model = storyFor(anchor);
                 if (model == null) {
                     Toast.makeText(anchor.getContext(),
-                            "Could not identify this story. Reopen it and try again.",
+                            "Could not identify this story. Let TikTok handle the hold.",
                             Toast.LENGTH_SHORT).show();
-                    return true;
+                    return callOriginal(anchor);
                 }
                 save(model, anchor.getContext());
                 return true;
@@ -96,6 +103,33 @@ public final class HushStoryDownload {
         } catch (Throwable error) {
             XposedBridge.log("HushLSP story listener attach failed: " + error);
             HushHookStatus.report("story_save", "FAILED", String.valueOf(error));
+        }
+    }
+
+    private static View.OnLongClickListener getExistingLongClickListener(View view) {
+        try {
+            Method method = View.class.getDeclaredMethod("getListenerInfo");
+            method.setAccessible(true);
+            Object info = method.invoke(view);
+            if (info == null) return null;
+            Field field = info.getClass().getDeclaredField("mOnLongClickListener");
+            field.setAccessible(true);
+            Object listener = field.get(info);
+            return listener instanceof View.OnLongClickListener
+                    ? (View.OnLongClickListener) listener : null;
+        } catch (Throwable error) {
+            XposedBridge.log("HushLSP could not read TikTok's original story long-click listener: " + error);
+            return null;
+        }
+    }
+
+    private static boolean callOriginal(View view) {
+        View.OnLongClickListener original = ORIGINAL_LISTENERS.get(view);
+        if (original == null) return false;
+        try { return original.onLongClick(view); }
+        catch (Throwable error) {
+            XposedBridge.log("HushLSP original story long-click callback failed: " + error);
+            return false;
         }
     }
 
