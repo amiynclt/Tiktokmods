@@ -101,6 +101,7 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         hookPhotoSaveJobDiscovery(lpparam);
         hookApplicationAttach(lpparam);
         hookNoWatermarkDownload(lpparam);
+        hookFeedAdFilter(lpparam);
         hookMediaStoreDestination();
         HushHookStatus.report("core", "REGISTERED", "Core interface, privacy, download and discovery hooks registered where supported");
         XposedBridge.log("HushLSP: HushFeed Interface and Privacy runtime hooks loaded");
@@ -355,6 +356,56 @@ public final class HushFeedRuntimeHooks implements IXposedHookLoadPackage {
         }
     }
 
+
+    /**
+     * First runtime Feed port: remove clearly marked sponsored Aweme entries at the
+     * FeedItemList.getItems boundary, matching HushFeed's late-list safety-net route.
+     * This deliberately starts with TikTok's explicit isAd/isSoftAd flags; commerce
+     * disclosure, pseudo-ad, preload and non-video card routes are separate follow-ups.
+     */
+    private static void hookFeedAdFilter(XC_LoadPackage.LoadPackageParam lpparam) {
+        try {
+            XposedHelpers.findAndHookMethod(
+                    "com.ss.android.ugc.aweme.feed.model.FeedItemList",
+                    lpparam.classLoader, "getItems", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    if (!enabled("hush_feed_hide_ads")) return;
+                    Object value = param.getResult();
+                    if (!(value instanceof List)) return;
+                    List<?> source = (List<?>) value;
+                    if (source.isEmpty()) return;
+                    java.util.ArrayList<Object> kept = new java.util.ArrayList<Object>(source.size());
+                    int removed = 0;
+                    for (Object item : source) {
+                        if (item == null) { kept.add(null); continue; }
+                        boolean ad = false;
+                        try {
+                            Object marked = XposedHelpers.callMethod(item, "isAd");
+                            ad = Boolean.TRUE.equals(marked);
+                        } catch (Throwable ignored) {}
+                        if (!ad) {
+                            try {
+                                Object soft = XposedHelpers.callMethod(item, "isSoftAd");
+                                ad = Boolean.TRUE.equals(soft);
+                            } catch (Throwable ignored) {}
+                        }
+                        if (ad) removed++; else kept.add(item);
+                    }
+                    if (removed > 0) {
+                        param.setResult(kept);
+                        HushHookStatus.report("feed_hide_ads", "INVOKED",
+                                "Removed " + removed + " explicitly marked sponsored item(s) from FeedItemList");
+                    }
+                }
+            });
+            HushHookStatus.report("feed_hide_ads", "MATCHED",
+                    "Hooked FeedItemList.getItems() as the late feed-list boundary");
+            XposedBridge.log("HushLSP Feed: explicit ad filter hook installed");
+        } catch (Throwable error) {
+            HushHookStatus.report("feed_hide_ads", "FAILED", String.valueOf(error));
+            XposedBridge.log("HushLSP Feed: ad filter hook unavailable: " + error);
+        }
+    }
 
     /** Discover stable, named HushFeed privacy reporter APIs as TikTok loads them. */
     private static void hookPrivacyReporterDiscovery(XC_LoadPackage.LoadPackageParam lpparam) {
