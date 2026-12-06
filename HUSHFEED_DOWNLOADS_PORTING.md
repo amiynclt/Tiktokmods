@@ -49,7 +49,7 @@ The current upstream catalog contains five entries:
 | external_downloader_package | empty | Not ported |
 | ytdlnis_download_type | video | Not ported |
 | ytdlnis_background | false | Not ported |
-| save_profile_picture | false | Not ported |
+| save_profile_picture | false | Partial: DexKit now matches the paired upstream own/other profile-avatar long-press handlers on one listener class and reads its unique captured object field; URL saving exists, but device verification and native viewer integration remain |
 | profile_picture_viewer | false | Not ported |
 | save_story | false | Partial: long-press video download and photo-mode story routing; native hold timer and full upstream media pipeline not ported |
 | save_story_from_share | false | Not ported |
